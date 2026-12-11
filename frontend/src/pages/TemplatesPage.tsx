@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, Category, cssFontFamily, Event, Field, FontInfo, Participant, Template } from "../api";
+import { AlignCenter, AlignLeft, AlignRight, ArrowRight, Eye, ImagePlus, LayoutTemplate, Move, Plus, Save, Trash2, Type, Upload, X } from "lucide-react";
+import { api, Category, cssFontFamily, Event, Field, FontInfo, Participant, Template, useFileDrop } from "../api";
 import type { Ctx } from "../App";
 
 type Props = Ctx & { event: Event };
 
-export default function TemplatesPage({ event, notify, fail }: Props) {
+export default function TemplatesPage({ event, notify, fail, changed, go }: Props) {
   const [tpls, setTpls] = useState<Template[]>([]);
   const [cats, setCats] = useState<Category[]>([]);
   const [cur, setCur] = useState<Template | null>(null);
@@ -58,9 +59,16 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
   const upload = async () => {
     try {
       const t = await api.uploadTemplate(event.id, 0);
-      if (t) { await reload(t.id); notify("Desain ditambahkan. Geser teks ke posisi yang diinginkan."); }
+      if (t) { await reload(t.id); changed(); notify("Desain ditambahkan. Geser teks ke posisi yang diinginkan."); }
     } catch (e) { fail(e); }
   };
+
+  const dragging = useFileDrop([".png", ".jpg", ".jpeg"], async (path) => {
+    try {
+      const t = await api.uploadTemplateFromPath(event.id, 0, path);
+      if (t) { await reload(t.id); changed(); notify("Desain ditambahkan"); }
+    } catch (e) { fail(e); }
+  });
 
   const save = async () => {
     if (!cur) return;
@@ -74,7 +82,7 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
 
   const del = async () => {
     if (!cur || !confirm(`Hapus template "${cur.name}"?`)) return;
-    try { await api.deleteTemplate(cur.id); await reload(-1); } catch (e) { fail(e); }
+    try { await api.deleteTemplate(cur.id); await reload(-1); changed(); } catch (e) { fail(e); }
   };
 
   const switchTo = (t: Template) => {
@@ -127,13 +135,15 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
 
   return (
     <div className="page editor-page">
-      <header className="page-head">
-        <div>
+      <header className="hero">
+        <div className="hero-text">
+          <span className="eyebrow"><LayoutTemplate size={14} /> Langkah 3</span>
           <h1>Desain & Template</h1>
-          <p>Upload desain (PNG/JPG dari Canva, <b>tanpa</b> teks nama), lalu geser teks ke posisinya.</p>
+          <p>Upload desain dari Canva (tanpa teks nama), lalu geser teks ke posisinya.</p>
         </div>
         <div className="actions">
-          <button className="primary" onClick={upload}>+ Upload desain</button>
+          {cur && <button onClick={() => go("generate")}>Lanjut generate <ArrowRight size={15} /></button>}
+          <button className="primary" onClick={upload}><ImagePlus size={16} /> Upload desain</button>
         </div>
       </header>
 
@@ -141,18 +151,19 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
         <div className="tabs">
           {tpls.map((t) => (
             <button key={t.id} className={cur?.id === t.id ? "active" : ""} onClick={() => switchTo(t)}>
-              {t.name} <small>· {catName(t.categoryId)}</small>
+              <LayoutTemplate size={14} /> {t.name} <small>{catName(t.categoryId)}</small>
             </button>
           ))}
         </div>
       )}
 
       {!cur && (
-        <div className="card empty big">
-          <p>Belum ada desain untuk event ini.</p>
-          <p className="muted">Tips Canva: hapus teks nama contoh, lalu <b>Share → Download → PNG</b> (ukuran ×2 agar tajam).</p>
-          <button className="primary" onClick={upload}>Upload desain</button>
-        </div>
+        <button className="dropzone big" onClick={upload}>
+          <span className="dz-icon"><Upload size={30} /></span>
+          <b>Seret desain sertifikat ke sini</b>
+          <span>atau klik untuk memilih file PNG / JPG</span>
+          <small>Tips Canva: hapus teks nama contoh, lalu <b>Share → Download → PNG</b> (ukuran ×2 agar tajam)</small>
+        </button>
       )}
 
       {cur && (
@@ -160,15 +171,18 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
           <div className="stage-wrap card">
             <Stage tpl={cur} img={img} sel={sel} setSel={setSel} families={families}
               onMove={(id, x, y) => update({ ...cur, fields: cur.fields.map((f) => (f.id === id ? { ...f, x, y } : f)) })} />
-            <div className="stage-foot muted">
-              {cur.width} × {cur.height} px · klik teks untuk memilih, geser untuk memindahkan · tombol panah = geser halus
+            <div className="stage-foot">
+              <span className="pill-muted">{cur.width} × {cur.height} px</span>
+              <span><Move size={13} /> geser teks dengan mouse</span>
+              <span><kbd>←↑↓→</kbd> geser halus · <kbd>Shift</kbd> 10px</span>
+              <span>garis bantu muncul saat teks di tengah</span>
             </div>
           </div>
 
           <div className="panel card">
             <div className="actions">
-              <button className="primary grow" onClick={save} disabled={!dirty}>{dirty ? "Simpan" : "Tersimpan"}</button>
-              <button onClick={() => openPreview(0)}>Preview</button>
+              <button className={"primary grow" + (dirty ? " pulse" : "")} onClick={save} disabled={!dirty}><Save size={15} /> {dirty ? "Simpan" : "Tersimpan"}</button>
+              <button onClick={() => openPreview(0)}><Eye size={15} /> Preview</button>
             </div>
 
             <label>Nama template
@@ -184,11 +198,11 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
             <div className="sep" />
             <div className="row tight between">
               <h3>Teks</h3>
-              <button className="small" onClick={() => addField()}>+ Tambah teks</button>
+              <button className="small" onClick={() => addField()}><Plus size={14} /> Tambah teks</button>
             </div>
             <div className="field-list">
               {cur.fields.map((f) => (
-                <button key={f.id} className={"chip" + (f.id === sel ? " active" : "")} onClick={() => setSel(f.id)}>{f.text || "(kosong)"}</button>
+                <button key={f.id} className={"chip" + (f.id === sel ? " active" : "")} onClick={() => setSel(f.id)}><Type size={12} /> {f.text || "(kosong)"}</button>
               ))}
             </div>
 
@@ -208,7 +222,7 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
                       <option value="">Arial (default)</option>
                       {fonts.map((f) => <option key={f.path} value={f.path}>{f.name}</option>)}
                     </select>
-                    <button className="small" title="Tambah font .ttf" onClick={addFont}>+ TTF</button>
+                    <button className="small" title="Tambah font .ttf" onClick={addFont}><Plus size={13} /> TTF</button>
                   </div>
                 </label>
                 <div className="row tight">
@@ -223,7 +237,7 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
                   <div className="seg">
                     {(["left", "center", "right"] as const).map((a) => (
                       <button key={a} className={field.align === a ? "active" : ""} onClick={() => setField({ align: a })}>
-                        {a === "left" ? "Kiri" : a === "center" ? "Tengah" : "Kanan"}
+                        {a === "left" ? <AlignLeft size={15} /> : a === "center" ? <AlignCenter size={15} /> : <AlignRight size={15} />}
                       </button>
                     ))}
                   </div>
@@ -237,18 +251,24 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
                   <label>Y <input type="number" value={Math.round(field.y)} onChange={(e) => setField({ y: Number(e.target.value) })} /></label>
                 </div>
                 <div className="actions">
-                  <button className="small" onClick={() => setField({ x: cur.width / 2, align: "center" })}>Tengahkan horizontal</button>
+                  <button className="small" onClick={() => setField({ x: cur.width / 2, align: "center" })}><AlignCenter size={13} /> Tengahkan</button>
                   <span className="grow" />
-                  <button className="small danger ghost" onClick={removeField}>Hapus teks</button>
+                  <button className="small danger ghost" onClick={removeField}><Trash2 size={13} /> Hapus teks</button>
                 </div>
               </div>
             ) : (
-              <p className="muted">Pilih teks untuk mengatur font, ukuran, dan warna.</p>
+              <div className="hint-box"><Type size={18} /> Klik salah satu teks di desain untuk mengatur font, ukuran, dan warna.</div>
             )}
 
             <div className="sep" />
-            <button className="danger ghost small" onClick={del}>Hapus template ini</button>
+            <button className="danger ghost small" onClick={del}><Trash2 size={14} /> Hapus template ini</button>
           </div>
+        </div>
+      )}
+
+      {dragging && (
+        <div className="drop-overlay">
+          <div><ImagePlus size={48} /><b>Lepaskan untuk menambah desain</b><span>.png · .jpg</span></div>
         </div>
       )}
 
@@ -256,13 +276,13 @@ export default function TemplatesPage({ event, notify, fail }: Props) {
         <div className="modal-bg" onClick={() => setPreview(null)}>
           <div className="modal preview" onClick={(e) => e.stopPropagation()}>
             <div className="row tight between">
-              <h2>Preview</h2>
+              <h2><Eye size={18} /> Preview</h2>
               <div className="row tight">
                 <select value={preview.pid} onChange={(e) => openPreview(Number(e.target.value))}>
                   <option value={0}>Nama terpanjang (uji muat)</option>
                   {preview.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
-                <button onClick={() => setPreview(null)}>Tutup</button>
+                <button className="icon" onClick={() => setPreview(null)}><X size={18} /></button>
               </div>
             </div>
             <div className={"preview-img" + (preview.loading ? " loading" : "")}>
@@ -285,6 +305,7 @@ function Stage(p: {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.3);
   const drag = useRef<null | { id: string; sx: number; sy: number; fx: number; fy: number }>(null);
+  const [guide, setGuide] = useState<{ v: boolean; h: boolean }>({ v: false, h: false });
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -303,9 +324,18 @@ function Stage(p: {
     const move = (e: PointerEvent) => {
       const d = drag.current;
       if (!d) return;
-      p.onMove(d.id, d.fx + (e.clientX - d.sx) / scale, d.fy + (e.clientY - d.sy) / scale);
+      let x = d.fx + (e.clientX - d.sx) / scale;
+      let y = d.fy + (e.clientY - d.sy) / scale;
+      // snap ke garis tengah
+      const tol = 8 / scale;
+      const v = Math.abs(x - p.tpl.width / 2) < tol;
+      const h = Math.abs(y - p.tpl.height / 2) < tol;
+      if (v) x = p.tpl.width / 2;
+      if (h) y = p.tpl.height / 2;
+      setGuide({ v, h });
+      p.onMove(d.id, x, y);
     };
-    const up = () => { drag.current = null; };
+    const up = () => { drag.current = null; setGuide({ v: false, h: false }); };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
@@ -329,7 +359,9 @@ function Stage(p: {
 
   return (
     <div className="stage" ref={box} onPointerDown={() => p.setSel(null)}>
-      <div className="canvas" style={{ width: W, height: H, backgroundImage: p.img ? `url(${p.img})` : undefined }}>
+      <div className={"canvas" + (p.img ? " ready" : "")} style={{ width: W, height: H, backgroundImage: p.img ? `url(${p.img})` : undefined }}>
+        {guide.v && <div className="guide v" />}
+        {guide.h && <div className="guide h" />}
         {p.tpl.fields.map((f) => {
           const size = f.fontSize * scale;
           const tx = f.align === "left" ? "0" : f.align === "right" ? "-100%" : "-50%";

@@ -19,6 +19,24 @@ export namespace importer {
 
 export namespace main {
 	
+	export class EventStats {
+	    participants: number;
+	    categories: number;
+	    templates: number;
+	    numbered: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new EventStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.participants = source["participants"];
+	        this.categories = source["categories"];
+	        this.templates = source["templates"];
+	        this.numbered = source["numbered"];
+	    }
+	}
 	export class FontInfo {
 	    name: string;
 	    path: string;

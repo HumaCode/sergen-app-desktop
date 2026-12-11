@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { api, Event } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, CalendarDays, Hash, LayoutTemplate, MapPin, Plus, RotateCcw, Save, Sparkles, Tag, Trash2, Users } from "lucide-react";
+import { api, Event, EventStats } from "../api";
 import type { Ctx } from "../App";
 
 const EMPTY: Event = {
@@ -7,113 +8,216 @@ const EMPTY: Event = {
   numberFormat: "{seq:3}/{code}/{roman_month}/{year}", nextSeq: 1,
 };
 
+const PRESETS = [
+  { label: "001/KODE/XII/2026", value: "{seq:3}/{code}/{roman_month}/{year}" },
+  { label: "KODE-2026-0001", value: "{code}-{year}-{seq:4}" },
+  { label: "001/KODE/2026", value: "{seq:3}/{code}/{year}" },
+  { label: "No. 1", value: "{seq}" },
+];
+
+const TOKENS = [
+  { t: "{seq:3}", d: "urut 001" }, { t: "{seq}", d: "urut 1" }, { t: "{code}", d: "kode event" },
+  { t: "{year}", d: "tahun" }, { t: "{month}", d: "bulan 12" }, { t: "{roman_month}", d: "bulan XII" },
+];
+
+const COLORS = ["#4f6bff", "#f0835a", "#20b48a", "#a35cf0", "#e8556d", "#2fa7d6", "#d8a332"];
+export const colorFor = (id: number) => COLORS[id % COLORS.length];
+const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+
 type Props = Ctx & {
-  events: Event[]; selectedId: number; onSelect: (id: number) => void;
-  reload: () => Promise<void>; onNext: () => void;
+  events: Event[]; stats: EventStats | null; selectedId: number;
+  onSelect: (id: number) => void; reload: () => Promise<void>;
 };
 
-export default function EventsPage({ events, selectedId, onSelect, reload, onNext, notify, fail }: Props) {
+export default function EventsPage({ events, stats, selectedId, onSelect, reload, notify, fail, go, changed }: Props) {
   const [form, setForm] = useState<Event>(EMPTY);
   const [sample, setSample] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const fmtRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const ev = events.find((e) => e.id === selectedId);
     setForm(ev ? { ...ev } : EMPTY);
+    setDirty(false);
   }, [selectedId, events]);
 
   useEffect(() => {
     api.previewNumber(form).then(setSample).catch(() => setSample(""));
   }, [form.numberFormat, form.code, form.nextSeq]);
 
-  const set = (k: keyof Event, v: string | number) => setForm({ ...form, [k]: v });
+  const set = (k: keyof Event, v: string | number) => { setForm({ ...form, [k]: v }); setDirty(true); };
+
+  const insertToken = (tok: string) => {
+    const el = fmtRef.current;
+    const s = el?.selectionStart ?? form.numberFormat.length;
+    const e = el?.selectionEnd ?? s;
+    set("numberFormat", form.numberFormat.slice(0, s) + tok + form.numberFormat.slice(e));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(s + tok.length, s + tok.length); });
+  };
 
   const save = async () => {
     try {
+      const isNew = !form.id;
       const saved = await api.saveEvent(form);
       await reload();
       onSelect(saved.id);
-      notify(form.id ? "Event diperbarui" : "Event dibuat");
+      setDirty(false);
+      changed();
+      notify(isNew ? `Event "${saved.name}" dibuat 🎉` : "Perubahan disimpan");
     } catch (e) { fail(e); }
   };
 
   const del = async () => {
-    if (!form.id || !confirm(`Hapus event "${form.name}" beserta semua peserta & template?`)) return;
-    try {
-      await api.deleteEvent(form.id);
-      await reload();
-      notify("Event dihapus");
-    } catch (e) { fail(e); }
+    if (!form.id || !confirm(`Hapus event "${form.name}" beserta semua peserta & desainnya?`)) return;
+    try { await api.deleteEvent(form.id); onSelect(0); await reload(); notify("Event dihapus"); } catch (e) { fail(e); }
   };
 
   const reset = async () => {
     if (!form.id || !confirm("Reset semua nomor sertifikat event ini dan mulai lagi dari 1?")) return;
-    try {
-      await api.resetNumbers(form.id);
-      await reload();
-      notify("Nomor sertifikat direset");
-    } catch (e) { fail(e); }
+    try { await api.resetNumbers(form.id); await reload(); changed(); notify("Nomor sertifikat direset"); } catch (e) { fail(e); }
   };
+
+  const codeMissing = form.numberFormat.includes("{code}") && !form.code.trim();
+  const isNew = form.id === 0;
 
   return (
     <div className="page">
-      <header className="page-head">
-        <div>
-          <h1>Event</h1>
-          <p>Buat event seperti seminar, workshop, atau lomba, lalu atur format nomor sertifikatnya.</p>
+      <header className="hero">
+        <div className="hero-text">
+          <span className="eyebrow"><CalendarDays size={14} /> Langkah 1</span>
+          <h1>{isNew ? "Buat event baru" : form.name || "Event"}</h1>
+          <p>{isNew ? "Mulai dengan mengisi info acara: seminar, workshop, atau lomba." :
+            [form.date, form.location].filter(Boolean).join(" · ") || "Lengkapi info event di bawah."}</p>
         </div>
-        <button onClick={() => onSelect(0)}>+ Event baru</button>
+        <button className="primary" onClick={() => onSelect(0)}><Plus size={16} /> Event baru</button>
       </header>
+
+      {!isNew && stats && (
+        <div className="stat-grid">
+          <StatCard icon={Users} color="#4f6bff" value={stats.participants} label="Peserta" hint="Kelola peserta" onClick={() => go("participants")} />
+          <StatCard icon={Tag} color="#20b48a" value={stats.categories} label="Kategori" hint="Peserta, Pembicara…" onClick={() => go("participants")} />
+          <StatCard icon={LayoutTemplate} color="#a35cf0" value={stats.templates} label="Desain" hint="Atur template" onClick={() => go("templates")} />
+          <StatCard icon={Sparkles} color="#f0835a" value={stats.numbered} label="Sudah bernomor"
+            hint={stats.participants ? `${Math.round((stats.numbered / stats.participants) * 100)}% dari peserta` : "Belum generate"} onClick={() => go("generate")} />
+        </div>
+      )}
 
       <div className="split">
         <div className="card list">
-          {events.length === 0 && <div className="empty">Belum ada event. Isi form di samping untuk membuat event pertama.</div>}
+          <div className="list-head">Semua event <span className="badge">{events.length}</span></div>
+          {events.length === 0 && <div className="empty small">Belum ada event</div>}
           {events.map((e) => (
-            <button key={e.id} className={"list-item" + (e.id === selectedId ? " active" : "")} onClick={() => onSelect(e.id)}>
-              <b>{e.name}</b>
-              <small>{[e.code, e.date, e.location].filter(Boolean).join(" · ")}</small>
+            <button key={e.id} className={"ev-item" + (e.id === selectedId ? " active" : "")} onClick={() => onSelect(e.id)}>
+              <span className="avatar" style={{ background: colorFor(e.id) }}>{initials(e.code || e.name)}</span>
+              <span className="ev-item-text">
+                <b>{e.name}</b>
+                <small>{[e.code, e.date].filter(Boolean).join(" · ") || "—"}</small>
+              </span>
             </button>
           ))}
+          <button className="ev-item add" onClick={() => onSelect(0)}>
+            <span className="avatar ghost"><Plus size={16} /></span>
+            <span className="ev-item-text"><b>Tambah event</b></span>
+          </button>
         </div>
 
         <div className="card form">
-          <h2>{form.id ? "Edit event" : "Event baru"}</h2>
-          <label>Nama event *
-            <input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Seminar Nasional Teknologi 2026" />
+          <div className="form-head">
+            <h2>{isNew ? "Detail event" : "Edit event"}</h2>
+            {dirty && <span className="unsaved">● belum disimpan</span>}
+          </div>
+
+          <label>Nama event <em>*</em>
+            <input autoFocus={isNew} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="cth. Seminar Nasional Teknologi 2026" />
           </label>
           <div className="row">
-            <label>Kode event
-              <input value={form.code} onChange={(e) => set("code", e.target.value)} placeholder="SEMNAS" />
+            <label><span className="lbl"><Tag size={13} /> Kode event</span>
+              <input value={form.code} onChange={(e) => set("code", e.target.value.toUpperCase())} placeholder="cth. SEMNAS" />
             </label>
-            <label>Tanggal (teks di sertifikat)
-              <input value={form.date} onChange={(e) => set("date", e.target.value)} placeholder="11 Desember 2026" />
+            <label><span className="lbl"><CalendarDays size={13} /> Tanggal <small>(teks di sertifikat)</small></span>
+              <input value={form.date} onChange={(e) => set("date", e.target.value)} placeholder="cth. 11 Desember 2026" />
             </label>
           </div>
-          <label>Lokasi
-            <input value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="Aula Universitas ..." />
+          <label><span className="lbl"><MapPin size={13} /> Lokasi</span>
+            <input value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="cth. Aula Utama Universitas ..." />
           </label>
-          <div className="row">
-            <label className="grow">Format nomor sertifikat
-              <input value={form.numberFormat} onChange={(e) => set("numberFormat", e.target.value)} />
-            </label>
-            <label style={{ maxWidth: 140 }}>Nomor berikutnya
-              <input type="number" min={1} value={form.nextSeq} onChange={(e) => set("nextSeq", Number(e.target.value))} />
-            </label>
+
+          <div className="number-box">
+            <div className="number-head">
+              <span className="lbl"><Hash size={13} /> Nomor sertifikat</span>
+              <div className="presets">
+                {PRESETS.map((p) => (
+                  <button key={p.value} className={"chip" + (form.numberFormat === p.value ? " active" : "")} onClick={() => set("numberFormat", p.value)}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="row">
+              <label className="grow">Format
+                <input ref={fmtRef} className="mono" value={form.numberFormat} onChange={(e) => set("numberFormat", e.target.value)} />
+              </label>
+              <label style={{ maxWidth: 130 }}>Mulai dari
+                <input type="number" min={1} value={form.nextSeq} onChange={(e) => set("nextSeq", Number(e.target.value))} />
+              </label>
+            </div>
+            <div className="tokens">
+              {TOKENS.map((t) => (
+                <button key={t.t} className="token" onClick={() => insertToken(t.t)} title={`Sisipkan ${t.t}`}>
+                  <code>{t.t}</code><span>{t.d}</span>
+                </button>
+              ))}
+            </div>
+            <div className="number-preview">
+              <span>Contoh nomor</span>
+              <b key={sample} className="pop">{sample || "—"}</b>
+            </div>
+            {codeMissing && <div className="warn-line">⚠ Format memakai <code>{"{code}"}</code> tapi kode event masih kosong.</div>}
           </div>
-          <div className="hint">
-            Contoh: <code>{sample || "-"}</code>
-            <br />
-            Kode yang tersedia: <code>{"{seq}"}</code> <code>{"{seq:3}"}</code> (001) <code>{"{code}"}</code>{" "}
-            <code>{"{year}"}</code> <code>{"{month}"}</code> <code>{"{roman_month}"}</code> (XII)
-          </div>
+
           <div className="actions">
-            {form.id !== 0 && <button className="danger ghost" onClick={del}>Hapus</button>}
-            {form.id !== 0 && <button className="ghost" onClick={reset}>Reset nomor</button>}
+            {!isNew && <button className="danger ghost" onClick={del}><Trash2 size={15} /> Hapus</button>}
+            {!isNew && <button className="ghost" onClick={reset}><RotateCcw size={15} /> Reset nomor</button>}
             <span className="grow" />
-            <button className="primary" onClick={save}>Simpan</button>
-            {form.id !== 0 && <button onClick={onNext}>Lanjut ke peserta →</button>}
+            <button className="primary" onClick={save} disabled={!form.name.trim() || (!dirty && !isNew)}>
+              <Save size={15} /> {isNew ? "Buat event" : "Simpan"}
+            </button>
+            {!isNew && <button onClick={() => go("participants")}>Lanjut ke peserta <ArrowRight size={15} /></button>}
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+function StatCard(p: { icon: any; color: string; value: number; label: string; hint: string; onClick: () => void }) {
+  const Icon = p.icon;
+  return (
+    <button className="stat" onClick={p.onClick} style={{ ["--c" as any]: p.color }}>
+      <span className="stat-icon"><Icon size={20} /></span>
+      <span className="stat-body">
+        <b><CountUp value={p.value} /></b>
+        <span>{p.label}</span>
+        <small>{p.hint}</small>
+      </span>
+      <ArrowRight size={16} className="stat-go" />
+    </button>
+  );
+}
+
+export function CountUp({ value }: { value: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const from = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / 600);
+      setN(Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{n}</>;
 }

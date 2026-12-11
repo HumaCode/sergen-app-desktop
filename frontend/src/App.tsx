@@ -1,28 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, Event, errMsg } from "./api";
+import { Award, CalendarDays, Check, CircleAlert, CircleCheck, LayoutTemplate, Sparkles, Users } from "lucide-react";
+import { api, Event, EventStats, errMsg } from "./api";
 import EventsPage from "./pages/EventsPage";
 import ParticipantsPage from "./pages/ParticipantsPage";
 import TemplatesPage from "./pages/TemplatesPage";
 import GeneratePage from "./pages/GeneratePage";
 
-type Page = "events" | "participants" | "templates" | "generate";
+export type Page = "events" | "participants" | "templates" | "generate";
 
-const NAV: { id: Page; label: string; step: string }[] = [
-  { id: "events", label: "Event", step: "1" },
-  { id: "participants", label: "Peserta", step: "2" },
-  { id: "templates", label: "Desain & Template", step: "3" },
-  { id: "generate", label: "Generate", step: "4" },
+const NAV = [
+  { id: "events" as Page, label: "Event", desc: "Info & penomoran", icon: CalendarDays },
+  { id: "participants" as Page, label: "Peserta", desc: "Import dari Excel", icon: Users },
+  { id: "templates" as Page, label: "Desain", desc: "Atur posisi teks", icon: LayoutTemplate },
+  { id: "generate" as Page, label: "Generate", desc: "PDF & PNG", icon: Sparkles },
 ];
+
+export type Ctx = {
+  notify: (m: string, err?: boolean) => void;
+  fail: (e: unknown) => void;
+  changed: () => void; // panggil setelah data berubah agar statistik ikut diperbarui
+  go: (p: Page) => void;
+};
 
 export default function App() {
   const [page, setPage] = useState<Page>("events");
   const [events, setEvents] = useState<Event[]>([]);
   const [eventId, setEventId] = useState<number>(0);
-  const [toast, setToast] = useState<{ msg: string; err?: boolean } | null>(null);
+  const [stats, setStats] = useState<EventStats | null>(null);
+  const [toasts, setToasts] = useState<{ id: number; msg: string; err?: boolean }[]>([]);
 
   const notify = useCallback((msg: string, err = false) => {
-    setToast({ msg, err });
-    setTimeout(() => setToast(null), err ? 6000 : 3000);
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, msg, err }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), err ? 6000 : 3200);
   }, []);
   const fail = useCallback((e: unknown) => notify(errMsg(e), true), [notify]);
 
@@ -30,64 +40,96 @@ export default function App() {
     try {
       const list = await api.listEvents();
       setEvents(list);
-      setEventId((cur) => (list.some((e) => e.id === cur) ? cur : list[0]?.id ?? 0));
-    } catch (e) {
-      fail(e);
-    }
+      setEventId((cur) => (cur === 0 || list.some((e) => e.id === cur) ? (cur || list[0]?.id || 0) : list[0]?.id ?? 0));
+    } catch (e) { fail(e); }
   }, [fail]);
 
-  useEffect(() => {
-    reloadEvents();
-  }, [reloadEvents]);
+  const refreshStats = useCallback(() => {
+    if (!eventId) { setStats(null); return; }
+    api.stats(eventId).then(setStats).catch(() => setStats(null));
+  }, [eventId]);
+
+  useEffect(() => { reloadEvents(); }, [reloadEvents]);
+  useEffect(() => { refreshStats(); }, [refreshStats, page]);
 
   const event = events.find((e) => e.id === eventId);
-  const ctx = { notify, fail };
+  const ctx: Ctx = { notify, fail, changed: refreshStats, go: setPage };
+
+  const done: Record<Page, boolean> = {
+    events: !!event,
+    participants: (stats?.participants ?? 0) > 0,
+    templates: (stats?.templates ?? 0) > 0,
+    generate: (stats?.numbered ?? 0) > 0,
+  };
+  const progress = Object.values(done).filter(Boolean).length;
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="logo">S</div>
+          <div className="logo"><Award size={22} /></div>
           <div>
             <b>Sertifikat</b>
             <small>Generator</small>
           </div>
         </div>
-        <label className="ev-select">
-          <span>Event aktif</span>
+
+        <div className="ev-card">
+          <span className="ev-label">Event aktif</span>
           <select value={eventId} onChange={(e) => setEventId(Number(e.target.value))}>
             {events.length === 0 && <option value={0}>Belum ada event</option>}
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
-            ))}
+            {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
-        </label>
+          {event && stats && (
+            <div className="ev-stats">
+              <div><b>{stats.participants}</b><span>peserta</span></div>
+              <div><b>{stats.categories}</b><span>kategori</span></div>
+              <div><b>{stats.templates}</b><span>desain</span></div>
+            </div>
+          )}
+          <div className="ev-progress">
+            <div className="ev-bar"><div style={{ width: `${(progress / 4) * 100}%` }} /></div>
+            <small>{progress}/4 langkah selesai</small>
+          </div>
+        </div>
+
         <nav>
-          {NAV.map((n) => (
-            <button
-              key={n.id}
-              className={page === n.id ? "active" : ""}
-              disabled={n.id !== "events" && !event}
-              onClick={() => setPage(n.id)}
-            >
-              <span className="step">{n.step}</span>
-              {n.label}
-            </button>
-          ))}
+          {NAV.map((n, i) => {
+            const Icon = n.icon;
+            const locked = n.id !== "events" && !event;
+            return (
+              <button key={n.id} className={(page === n.id ? "active " : "") + (done[n.id] ? "done" : "")}
+                disabled={locked} onClick={() => setPage(n.id)}>
+                <span className="step">{done[n.id] ? <Check size={14} strokeWidth={3} /> : i + 1}</span>
+                <span className="nav-text"><b>{n.label}</b><small>{n.desc}</small></span>
+                <Icon size={17} className="nav-icon" />
+              </button>
+            );
+          })}
         </nav>
+
+        <div className="side-foot">Data tersimpan lokal di komputer ini</div>
       </aside>
+
       <main className="content">
-        {page === "events" && (
-          <EventsPage {...ctx} events={events} selectedId={eventId} onSelect={setEventId} reload={reloadEvents}
-            onNext={() => setPage("participants")} />
-        )}
-        {page === "participants" && event && <ParticipantsPage key={event.id} {...ctx} event={event} />}
-        {page === "templates" && event && <TemplatesPage key={event.id} {...ctx} event={event} />}
-        {page === "generate" && event && <GeneratePage key={event.id} {...ctx} event={event} />}
+        <div key={page + eventId} className="page-anim">
+          {page === "events" && (
+            <EventsPage {...ctx} events={events} stats={stats} selectedId={eventId} onSelect={setEventId} reload={reloadEvents} />
+          )}
+          {page === "participants" && event && <ParticipantsPage {...ctx} event={event} />}
+          {page === "templates" && event && <TemplatesPage {...ctx} event={event} />}
+          {page === "generate" && event && <GeneratePage {...ctx} event={event} />}
+        </div>
       </main>
-      {toast && <div className={"toast" + (toast.err ? " err" : "")}>{toast.msg}</div>}
+
+      <div className="toasts">
+        {toasts.map((t) => (
+          <div key={t.id} className={"toast" + (t.err ? " err" : "")}>
+            {t.err ? <CircleAlert size={18} /> : <CircleCheck size={18} />}
+            <span>{t.msg}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
-
-export type Ctx = { notify: (m: string, err?: boolean) => void; fail: (e: unknown) => void };

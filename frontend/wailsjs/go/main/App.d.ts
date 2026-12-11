@@ -24,6 +24,8 @@ export function FontDataURL(arg1:string):Promise<string>;
 
 export function Generate(arg1:main.GenerateOptions):Promise<main.GenerateResult>;
 
+export function GetEventStats(arg1:number):Promise<main.EventStats>;
+
 export function GetTemplate(arg1:number):Promise<store.Template>;
 
 export function ImageDataURL(arg1:string):Promise<string>;
@@ -63,5 +65,7 @@ export function SaveTemplate(arg1:store.Template):Promise<store.Template>;
 export function UpdateParticipant(arg1:store.Participant):Promise<void>;
 
 export function UploadTemplate(arg1:number,arg2:number):Promise<store.Template>;
+
+export function UploadTemplateFromPath(arg1:number,arg2:number,arg3:string):Promise<store.Template>;
 
 export function Variables(arg1:number):Promise<Array<string>>;

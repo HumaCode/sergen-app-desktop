@@ -42,6 +42,10 @@ export function Generate(arg1) {
   return window['go']['main']['App']['Generate'](arg1);
 }
 
+export function GetEventStats(arg1) {
+  return window['go']['main']['App']['GetEventStats'](arg1);
+}
+
 export function GetTemplate(arg1) {
   return window['go']['main']['App']['GetTemplate'](arg1);
 }
@@ -120,6 +124,10 @@ export function UpdateParticipant(arg1) {
 
 export function UploadTemplate(arg1, arg2) {
   return window['go']['main']['App']['UploadTemplate'](arg1, arg2);
+}
+
+export function UploadTemplateFromPath(arg1, arg2, arg3) {
+  return window['go']['main']['App']['UploadTemplateFromPath'](arg1, arg2, arg3);
 }
 
 export function Variables(arg1) {

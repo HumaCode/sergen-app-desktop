@@ -86,6 +86,35 @@ func (a *App) PreviewNumber(e store.Event) string {
 
 func (a *App) ResetNumbers(eventID int64) error { return a.db.ResetNumbers(eventID) }
 
+type EventStats struct {
+	Participants int `json:"participants"`
+	Categories   int `json:"categories"`
+	Templates    int `json:"templates"`
+	Numbered     int `json:"numbered"` // peserta yang sudah punya nomor (sudah pernah di-generate)
+}
+
+func (a *App) GetEventStats(eventID int64) (EventStats, error) {
+	var s EventStats
+	cats, err := a.db.ListCategories(eventID)
+	if err != nil {
+		return s, err
+	}
+	s.Categories = len(cats)
+	ps, err := a.db.ListParticipants(eventID, 0)
+	if err != nil {
+		return s, err
+	}
+	s.Participants = len(ps)
+	for _, p := range ps {
+		if p.Number != "" {
+			s.Numbered++
+		}
+	}
+	tpls, err := a.db.ListTemplates(eventID)
+	s.Templates = len(tpls)
+	return s, err
+}
+
 // ================= Peserta =================
 
 func (a *App) ListParticipants(eventID, categoryID int64) ([]store.Participant, error) {
@@ -212,6 +241,16 @@ func (a *App) UploadTemplate(eventID, categoryID int64) (*store.Template, error)
 	})
 	if err != nil || path == "" {
 		return nil, err
+	}
+	return a.UploadTemplateFromPath(eventID, categoryID, path)
+}
+
+// UploadTemplateFromPath dipakai untuk file yang di-drag & drop ke jendela.
+func (a *App) UploadTemplateFromPath(eventID, categoryID int64, path string) (*store.Template, error) {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".png", ".jpg", ".jpeg":
+	default:
+		return nil, fmt.Errorf("desain harus berupa PNG atau JPG")
 	}
 	f, err := os.Open(path)
 	if err != nil {

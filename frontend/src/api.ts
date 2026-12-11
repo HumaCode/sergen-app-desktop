@@ -1,6 +1,36 @@
 // Pembungkus binding Go supaya bisa dipanggil dengan objek biasa.
 import * as Go from "../wailsjs/go/main/App";
-import { EventsOn } from "../wailsjs/runtime/runtime";
+import { EventsOn, OnFileDrop, OnFileDropOff } from "../wailsjs/runtime/runtime";
+import { useEffect, useRef, useState } from "react";
+
+export type EventStats = { participants: number; categories: number; templates: number; numbered: number };
+
+// useFileDrop: aktifkan drag & drop file dari Windows Explorer selama komponen tampil.
+export function useFileDrop(exts: string[], onDrop: (path: string) => void) {
+  const [over, setOver] = useState(false);
+  const cb = useRef(onDrop);
+  cb.current = onDrop;
+  useEffect(() => {
+    let t: number | undefined;
+    const enter = (e: DragEvent) => { e.preventDefault(); setOver(true); clearTimeout(t); };
+    const leave = () => { clearTimeout(t); t = window.setTimeout(() => setOver(false), 80); };
+    window.addEventListener("dragover", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", leave);
+    OnFileDrop((_x, _y, paths) => {
+      setOver(false);
+      const p = paths.find((x) => exts.some((e) => x.toLowerCase().endsWith(e)));
+      if (p) cb.current(p);
+    }, false);
+    return () => {
+      OnFileDropOff();
+      window.removeEventListener("dragover", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", leave);
+    };
+  }, [exts.join(",")]);
+  return over;
+}
 
 export type Event = {
   id: number; name: string; code: string; date: string; location: string;
@@ -54,6 +84,9 @@ export const api = {
   saveTemplate: (t: Template): Promise<Template> => G.SaveTemplate(t),
   deleteTemplate: (id: number): Promise<void> => G.DeleteTemplate(id),
   uploadTemplate: (eventId: number, categoryId: number): Promise<Template | null> => G.UploadTemplate(eventId, categoryId),
+  uploadTemplateFromPath: (eventId: number, categoryId: number, path: string): Promise<Template | null> =>
+    G.UploadTemplateFromPath(eventId, categoryId, path),
+  stats: (eventId: number): Promise<EventStats> => G.GetEventStats(eventId),
   imageDataURL: (path: string): Promise<string> => G.ImageDataURL(path),
   variables: (eventId: number): Promise<string[]> => G.Variables(eventId),
 
