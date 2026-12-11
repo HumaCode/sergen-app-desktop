@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, Category, Event, Participant, Sheet } from "../api";
+import type { Ctx } from "../App";
+
+type Props = Ctx & { event: Event };
+
+function guess(headers: string[], words: string[]): number {
+  const h = headers.map((x) => x.toLowerCase());
+  for (const w of words) {
+    const i = h.findIndex((x) => x === w);
+    if (i >= 0) return i;
+  }
+  for (const w of words) {
+    const i = h.findIndex((x) => x.includes(w));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
+export default function ParticipantsPage({ event, notify, fail }: Props) {
+  const [cats, setCats] = useState<Category[]>([]);
+  const [catFilter, setCatFilter] = useState(0);
+  const [list, setList] = useState<Participant[]>([]);
+  const [q, setQ] = useState("");
+  const [newCat, setNewCat] = useState("");
+  const [imp, setImp] = useState<null | {
+    path: string; sheet: Sheet; nameCol: number; emailCol: number; categoryCol: number;
+    numberCol: number; defaultCategoryId: number; skipDuplicates: boolean;
+  }>(null);
+  const [adding, setAdding] = useState({ name: "", email: "", categoryId: 0 });
+
+  const reload = useCallback(async () => {
+    try {
+      const [c, p] = await Promise.all([api.listCategories(event.id), api.listParticipants(event.id, catFilter)]);
+      setCats(c);
+      setList(p);
+    } catch (e) { fail(e); }
+  }, [event.id, catFilter, fail]);
+
+  useEffect(() => { reload(); }, [reload]);
+
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return s ? list.filter((p) => p.name.toLowerCase().includes(s) || p.email.toLowerCase().includes(s)) : list;
+  }, [list, q]);
+
+  const startImport = async () => {
+    try {
+      const path = await api.pickExcelFile();
+      if (!path) return;
+      const sheet = await api.readExcel(path);
+      setImp({
+        path, sheet,
+        nameCol: Math.max(0, guess(sheet.headers, ["nama", "nama lengkap", "name", "nama peserta"])),
+        emailCol: guess(sheet.headers, ["email", "e-mail", "surel"]),
+        categoryCol: guess(sheet.headers, ["kategori", "peran", "role", "jabatan", "sebagai"]),
+        numberCol: -1,
+        defaultCategoryId: catFilter || cats[0]?.id || 0,
+        skipDuplicates: true,
+      });
+    } catch (e) { fail(e); }
+  };
+
+  const doImport = async () => {
+    if (!imp) return;
+    try {
+      const r = await api.importExcel({ ...imp, eventId: event.id });
+      setImp(null);
+      await reload();
+      notify(`${r.imported} peserta diimport` + (r.skipped ? `, ${r.skipped} dilewati (kosong/duplikat)` : ""));
+    } catch (e) { fail(e); }
+  };
+
+  const addCat = async () => {
+    if (!newCat.trim()) return;
+    try {
+      await api.addCategory(event.id, newCat);
+      setNewCat("");
+      reload();
+    } catch (e) { fail(e); }
+  };
+
+  const delCat = async (c: Category) => {
+    if (!confirm(`Hapus kategori "${c.name}"? ${c.count} peserta di dalamnya ikut terhapus.`)) return;
+    try {
+      await api.deleteCategory(c.id);
+      if (catFilter === c.id) setCatFilter(0);
+      reload();
+    } catch (e) { fail(e); }
+  };
+
+  const renameCat = async (c: Category) => {
+    const n = prompt("Nama kategori baru", c.name);
+    if (!n || n === c.name) return;
+    try { await api.renameCategory(c.id, n); reload(); } catch (e) { fail(e); }
+  };
+
+  const addOne = async () => {
+    const categoryId = adding.categoryId || catFilter || cats[0]?.id;
+    if (!adding.name.trim() || !categoryId) return;
+    try {
+      await api.addParticipant({ eventId: event.id, categoryId, name: adding.name.trim(), email: adding.email.trim(), extra: {} });
+      setAdding({ ...adding, name: "", email: "" });
+      reload();
+    } catch (e) { fail(e); }
+  };
+
+  const del = async (p: Participant) => {
+    try { await api.deleteParticipant(p.id); reload(); } catch (e) { fail(e); }
+  };
+
+  const delAll = async () => {
+    if (!confirm(`Hapus SEMUA peserta di event "${event.name}"?`)) return;
+    try { await api.deleteAllParticipants(event.id); reload(); notify("Semua peserta dihapus"); } catch (e) { fail(e); }
+  };
+
+  const extraCols = useMemo(() => {
+    const s = new Set<string>();
+    list.forEach((p) => Object.keys(p.extra || {}).forEach((k) => s.add(k)));
+    ["nama", "email", "kategori", "nomor", "no", "name"].forEach((k) => s.delete(k));
+    return Array.from(s).slice(0, 3);
+  }, [list]);
+
+  const total = cats.reduce((n, c) => n + c.count, 0);
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <h1>Peserta</h1>
+          <p>{event.name}: {total} peserta. Import dari Excel (.xlsx) atau CSV; baris pertama harus berisi judul kolom.</p>
+        </div>
+        <div className="actions">
+          {total > 0 && <button className="danger ghost" onClick={delAll}>Hapus semua</button>}
+          <button className="primary" onClick={startImport}>Import Excel</button>
+        </div>
+      </header>
+
+      <div className="split narrow-left">
+        <div className="card">
+          <h3>Kategori</h3>
+          <button className={"list-item" + (catFilter === 0 ? " active" : "")} onClick={() => setCatFilter(0)}>
+            <b>Semua</b><span className="badge">{total}</span>
+          </button>
+          {cats.map((c) => (
+            <div key={c.id} className={"list-item cat" + (catFilter === c.id ? " active" : "")} onClick={() => setCatFilter(c.id)}>
+              <b>{c.name}</b>
+              <span className="badge">{c.count}</span>
+              <span className="mini">
+                <button title="Ganti nama" onClick={(e) => { e.stopPropagation(); renameCat(c); }}>✎</button>
+                <button title="Hapus" onClick={(e) => { e.stopPropagation(); delCat(c); }}>✕</button>
+              </span>
+            </div>
+          ))}
+          <div className="row tight" style={{ marginTop: 8 }}>
+            <input placeholder="Kategori baru (Pembicara…)" value={newCat} onChange={(e) => setNewCat(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && addCat()} />
+            <button onClick={addCat}>+</button>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="row tight" style={{ marginBottom: 10 }}>
+            <input placeholder="Cari nama / email…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="row tight add-row">
+            <input placeholder="Tambah nama peserta manual" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && addOne()} />
+            <input placeholder="Email (opsional)" value={adding.email} onChange={(e) => setAdding({ ...adding, email: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && addOne()} />
+            <select value={adding.categoryId || catFilter || cats[0]?.id || 0} onChange={(e) => setAdding({ ...adding, categoryId: Number(e.target.value) })}>
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <button onClick={addOne}>Tambah</button>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: 40 }}>#</th><th>Nama</th><th>Kategori</th><th>Email</th>
+                  {extraCols.map((k) => <th key={k}>{k}</th>)}
+                  <th>No. Sertifikat</th><th style={{ width: 40 }} />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((p, i) => (
+                  <tr key={p.id}>
+                    <td className="muted">{i + 1}</td>
+                    <td><b>{p.name}</b></td>
+                    <td><span className="pill">{p.categoryName}</span></td>
+                    <td className="muted">{p.email}</td>
+                    {extraCols.map((k) => <td key={k} className="muted">{p.extra?.[k]}</td>)}
+                    <td className="mono">{p.number || <span className="muted">otomatis</span>}</td>
+                    <td><button className="icon" onClick={() => del(p)} title="Hapus">✕</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {shown.length === 0 && <div className="empty">Belum ada peserta. Klik <b>Import Excel</b> untuk memasukkan daftar nama.</div>}
+          </div>
+        </div>
+      </div>
+
+      {imp && (
+        <div className="modal-bg">
+          <div className="modal wide">
+            <h2>Import peserta</h2>
+            <p className="muted">{imp.path} · {imp.sheet.rows.length} baris data</p>
+            <div className="grid4">
+              <ColSel label="Kolom nama *" headers={imp.sheet.headers} value={imp.nameCol} onChange={(v) => setImp({ ...imp, nameCol: v })} />
+              <ColSel label="Kolom email" headers={imp.sheet.headers} value={imp.emailCol} none onChange={(v) => setImp({ ...imp, emailCol: v })} />
+              <ColSel label="Kolom kategori" headers={imp.sheet.headers} value={imp.categoryCol} none onChange={(v) => setImp({ ...imp, categoryCol: v })} />
+              <ColSel label="Kolom no. sertifikat" headers={imp.sheet.headers} value={imp.numberCol} none noneLabel="— buat otomatis —" onChange={(v) => setImp({ ...imp, numberCol: v })} />
+            </div>
+            <div className="row">
+              <label>{imp.categoryCol >= 0 ? "Kategori jika kolom kosong" : "Masukkan ke kategori"}
+                <select value={imp.defaultCategoryId} onChange={(e) => setImp({ ...imp, defaultCategoryId: Number(e.target.value) })}>
+                  {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={imp.skipDuplicates} onChange={(e) => setImp({ ...imp, skipDuplicates: e.target.checked })} />
+                Lewati nama yang sudah ada (duplikat)
+              </label>
+            </div>
+            {imp.categoryCol >= 0 && <p className="hint">Kategori yang belum ada (mis. "Pembicara") akan dibuat otomatis.</p>}
+            <p className="hint">Semua kolom lain juga disimpan dan bisa dipakai di desain, mis. <code>{"{{instansi}}"}</code>.</p>
+            <div className="table-wrap small">
+              <table>
+                <thead><tr>{imp.sheet.headers.map((h, i) => (
+                  <th key={i} className={i === imp.nameCol ? "hl" : ""}>{h}</th>
+                ))}</tr></thead>
+                <tbody>
+                  {imp.sheet.rows.slice(0, 8).map((r, i) => (
+                    <tr key={i}>{r.map((c, j) => <td key={j} className={j === imp.nameCol ? "hl" : ""}>{c}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="actions">
+              <span className="grow" />
+              <button className="ghost" onClick={() => setImp(null)}>Batal</button>
+              <button className="primary" onClick={doImport}>Import {imp.sheet.rows.length} baris</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ColSel(p: { label: string; headers: string[]; value: number; none?: boolean; noneLabel?: string; onChange: (v: number) => void }) {
+  return (
+    <label>{p.label}
+      <select value={p.value} onChange={(e) => p.onChange(Number(e.target.value))}>
+        {p.none && <option value={-1}>{p.noneLabel ?? "— tidak ada —"}</option>}
+        {p.headers.map((h, i) => <option key={i} value={i}>{h}</option>)}
+      </select>
+    </label>
+  );
+}

@@ -1,0 +1,267 @@
+export namespace importer {
+	
+	export class Sheet {
+	    headers: string[];
+	    rows: string[][];
+	
+	    static createFrom(source: any = {}) {
+	        return new Sheet(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.headers = source["headers"];
+	        this.rows = source["rows"];
+	    }
+	}
+
+}
+
+export namespace main {
+	
+	export class FontInfo {
+	    name: string;
+	    path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FontInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.path = source["path"];
+	    }
+	}
+	export class GenerateOptions {
+	    eventId: number;
+	    categoryIds: number[];
+	    png: boolean;
+	    pdf: boolean;
+	    mergedPdf: boolean;
+	    zip: boolean;
+	    outputDir: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GenerateOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.eventId = source["eventId"];
+	        this.categoryIds = source["categoryIds"];
+	        this.png = source["png"];
+	        this.pdf = source["pdf"];
+	        this.mergedPdf = source["mergedPdf"];
+	        this.zip = source["zip"];
+	        this.outputDir = source["outputDir"];
+	    }
+	}
+	export class GenerateResult {
+	    outputDir: string;
+	    count: number;
+	    errors: string[];
+	    seconds: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new GenerateResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.outputDir = source["outputDir"];
+	        this.count = source["count"];
+	        this.errors = source["errors"];
+	        this.seconds = source["seconds"];
+	    }
+	}
+	export class ImportMapping {
+	    path: string;
+	    eventId: number;
+	    nameCol: number;
+	    emailCol: number;
+	    categoryCol: number;
+	    numberCol: number;
+	    defaultCategoryId: number;
+	    skipDuplicates: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ImportMapping(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.eventId = source["eventId"];
+	        this.nameCol = source["nameCol"];
+	        this.emailCol = source["emailCol"];
+	        this.categoryCol = source["categoryCol"];
+	        this.numberCol = source["numberCol"];
+	        this.defaultCategoryId = source["defaultCategoryId"];
+	        this.skipDuplicates = source["skipDuplicates"];
+	    }
+	}
+	export class ImportResult {
+	    imported: number;
+	    skipped: number;
+	    duplicates: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ImportResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.imported = source["imported"];
+	        this.skipped = source["skipped"];
+	        this.duplicates = source["duplicates"];
+	    }
+	}
+
+}
+
+export namespace store {
+	
+	export class Category {
+	    id: number;
+	    eventId: number;
+	    name: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Category(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.eventId = source["eventId"];
+	        this.name = source["name"];
+	        this.count = source["count"];
+	    }
+	}
+	export class Event {
+	    id: number;
+	    name: string;
+	    code: string;
+	    date: string;
+	    location: string;
+	    numberFormat: string;
+	    nextSeq: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Event(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.code = source["code"];
+	        this.date = source["date"];
+	        this.location = source["location"];
+	        this.numberFormat = source["numberFormat"];
+	        this.nextSeq = source["nextSeq"];
+	    }
+	}
+	export class Field {
+	    id: string;
+	    text: string;
+	    x: number;
+	    y: number;
+	    fontSize: number;
+	    font: string;
+	    color: string;
+	    align: string;
+	    maxWidth: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Field(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.text = source["text"];
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.fontSize = source["fontSize"];
+	        this.font = source["font"];
+	        this.color = source["color"];
+	        this.align = source["align"];
+	        this.maxWidth = source["maxWidth"];
+	    }
+	}
+	export class Participant {
+	    id: number;
+	    eventId: number;
+	    categoryId: number;
+	    categoryName: string;
+	    name: string;
+	    email: string;
+	    number: string;
+	    extra: Record<string, string>;
+	
+	    static createFrom(source: any = {}) {
+	        return new Participant(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.eventId = source["eventId"];
+	        this.categoryId = source["categoryId"];
+	        this.categoryName = source["categoryName"];
+	        this.name = source["name"];
+	        this.email = source["email"];
+	        this.number = source["number"];
+	        this.extra = source["extra"];
+	    }
+	}
+	export class Template {
+	    id: number;
+	    eventId: number;
+	    categoryId: number;
+	    name: string;
+	    imagePath: string;
+	    width: number;
+	    height: number;
+	    fields: Field[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Template(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.eventId = source["eventId"];
+	        this.categoryId = source["categoryId"];
+	        this.name = source["name"];
+	        this.imagePath = source["imagePath"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	        this.fields = this.convertValues(source["fields"], Field);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+

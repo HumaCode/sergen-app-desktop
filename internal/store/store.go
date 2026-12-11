@@ -1,0 +1,411 @@
+// Package store menyimpan data event, kategori, peserta, dan template di SQLite.
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	_ "modernc.org/sqlite"
+)
+
+type Event struct {
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	Code         string `json:"code"`
+	Date         string `json:"date"`
+	Location     string `json:"location"`
+	NumberFormat string `json:"numberFormat"`
+	NextSeq      int    `json:"nextSeq"`
+}
+
+type Category struct {
+	ID      int64  `json:"id"`
+	EventID int64  `json:"eventId"`
+	Name    string `json:"name"`
+	Count   int    `json:"count"`
+}
+
+type Participant struct {
+	ID           int64             `json:"id"`
+	EventID      int64             `json:"eventId"`
+	CategoryID   int64             `json:"categoryId"`
+	CategoryName string            `json:"categoryName"`
+	Name         string            `json:"name"`
+	Email        string            `json:"email"`
+	Number       string            `json:"number"`
+	Extra        map[string]string `json:"extra"`
+}
+
+// Field adalah satu teks di atas desain. Koordinat dalam piksel gambar asli.
+type Field struct {
+	ID       string  `json:"id"`
+	Text     string  `json:"text"`     // boleh berisi {{nama}}, {{nomor}}, dll
+	X        float64 `json:"x"`        // titik jangkar horizontal (sesuai align)
+	Y        float64 `json:"y"`        // tengah vertikal teks
+	FontSize float64 `json:"fontSize"` // piksel
+	Font     string  `json:"font"`     // path file TTF
+	Color    string  `json:"color"`    // #RRGGBB
+	Align    string  `json:"align"`    // left | center | right
+	MaxWidth float64 `json:"maxWidth"` // 0 = tanpa batas; jika lebih, font mengecil otomatis
+}
+
+type Template struct {
+	ID         int64   `json:"id"`
+	EventID    int64   `json:"eventId"`
+	CategoryID int64   `json:"categoryId"` // 0 = berlaku untuk semua kategori
+	Name       string  `json:"name"`
+	ImagePath  string  `json:"imagePath"`
+	Width      int     `json:"width"`
+	Height     int     `json:"height"`
+	Fields     []Field `json:"fields"`
+}
+
+type Store struct{ db *sql.DB }
+
+func Open(path string) (*Store, error) {
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db}
+	return s, s.migrate()
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) migrate() error {
+	_, err := s.db.Exec(`
+CREATE TABLE IF NOT EXISTS events(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL, code TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT '',
+  number_format TEXT NOT NULL DEFAULT '{seq:3}/{code}/{roman_month}/{year}',
+  next_seq INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS categories(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, UNIQUE(event_id, name));
+CREATE TABLE IF NOT EXISTS participants(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', number TEXT NOT NULL DEFAULT '',
+  extra TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS templates(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  category_id INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL DEFAULT '', image_path TEXT NOT NULL,
+  width INTEGER NOT NULL, height INTEGER NOT NULL, fields TEXT NOT NULL DEFAULT '[]');
+`)
+	return err
+}
+
+// ---------- Event ----------
+
+func (s *Store) ListEvents() ([]Event, error) {
+	rows, err := s.db.Query(`SELECT id,name,code,date,location,number_format,next_seq FROM events ORDER BY id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Event{}
+	for rows.Next() {
+		var e Event
+		if err := rows.Scan(&e.ID, &e.Name, &e.Code, &e.Date, &e.Location, &e.NumberFormat, &e.NextSeq); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetEvent(id int64) (Event, error) {
+	var e Event
+	err := s.db.QueryRow(`SELECT id,name,code,date,location,number_format,next_seq FROM events WHERE id=?`, id).
+		Scan(&e.ID, &e.Name, &e.Code, &e.Date, &e.Location, &e.NumberFormat, &e.NextSeq)
+	return e, err
+}
+
+func (s *Store) SaveEvent(e Event) (Event, error) {
+	if strings.TrimSpace(e.Name) == "" {
+		return e, fmt.Errorf("nama event wajib diisi")
+	}
+	if e.NumberFormat == "" {
+		e.NumberFormat = "{seq:3}/{code}/{roman_month}/{year}"
+	}
+	if e.NextSeq < 1 {
+		e.NextSeq = 1
+	}
+	if e.ID == 0 {
+		res, err := s.db.Exec(`INSERT INTO events(name,code,date,location,number_format,next_seq) VALUES(?,?,?,?,?,?)`,
+			e.Name, e.Code, e.Date, e.Location, e.NumberFormat, e.NextSeq)
+		if err != nil {
+			return e, err
+		}
+		e.ID, _ = res.LastInsertId()
+		_, err = s.db.Exec(`INSERT INTO categories(event_id,name) VALUES(?,?)`, e.ID, "Peserta")
+		return e, err
+	}
+	_, err := s.db.Exec(`UPDATE events SET name=?,code=?,date=?,location=?,number_format=?,next_seq=? WHERE id=?`,
+		e.Name, e.Code, e.Date, e.Location, e.NumberFormat, e.NextSeq, e.ID)
+	return e, err
+}
+
+func (s *Store) DeleteEvent(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM events WHERE id=?`, id)
+	return err
+}
+
+// ---------- Category ----------
+
+func (s *Store) ListCategories(eventID int64) ([]Category, error) {
+	rows, err := s.db.Query(`SELECT c.id,c.event_id,c.name,(SELECT COUNT(*) FROM participants p WHERE p.category_id=c.id)
+		FROM categories c WHERE c.event_id=? ORDER BY c.id`, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Category{}
+	for rows.Next() {
+		var c Category
+		if err := rows.Scan(&c.ID, &c.EventID, &c.Name, &c.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// EnsureCategory mengembalikan id kategori dengan nama tsb, membuatnya jika belum ada.
+func (s *Store) EnsureCategory(eventID int64, name string) (int64, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return 0, fmt.Errorf("nama kategori kosong")
+	}
+	var id int64
+	err := s.db.QueryRow(`SELECT id FROM categories WHERE event_id=? AND lower(name)=lower(?)`, eventID, name).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if err != sql.ErrNoRows {
+		return 0, err
+	}
+	res, err := s.db.Exec(`INSERT INTO categories(event_id,name) VALUES(?,?)`, eventID, name)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) RenameCategory(id int64, name string) error {
+	_, err := s.db.Exec(`UPDATE categories SET name=? WHERE id=?`, strings.TrimSpace(name), id)
+	return err
+}
+
+func (s *Store) DeleteCategory(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM categories WHERE id=?`, id)
+	return err
+}
+
+// ---------- Participant ----------
+
+// ListParticipants: categoryID 0 = semua kategori.
+func (s *Store) ListParticipants(eventID, categoryID int64) ([]Participant, error) {
+	q := `SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.extra
+		FROM participants p JOIN categories c ON c.id=p.category_id WHERE p.event_id=?`
+	args := []any{eventID}
+	if categoryID != 0 {
+		q += ` AND p.category_id=?`
+		args = append(args, categoryID)
+	}
+	q += ` ORDER BY p.id`
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Participant{}
+	for rows.Next() {
+		var p Participant
+		var extra string
+		if err := rows.Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &extra); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(extra), &p.Extra)
+		if p.Extra == nil {
+			p.Extra = map[string]string{}
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetParticipant(id int64) (Participant, error) {
+	var p Participant
+	var extra string
+	err := s.db.QueryRow(`SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.extra
+		FROM participants p JOIN categories c ON c.id=p.category_id WHERE p.id=?`, id).
+		Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &extra)
+	_ = json.Unmarshal([]byte(extra), &p.Extra)
+	if p.Extra == nil {
+		p.Extra = map[string]string{}
+	}
+	return p, err
+}
+
+func (s *Store) InsertParticipants(ps []Participant) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	stmt, err := tx.Prepare(`INSERT INTO participants(event_id,category_id,name,email,number,extra) VALUES(?,?,?,?,?,?)`)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	defer stmt.Close()
+	for _, p := range ps {
+		extra, _ := json.Marshal(p.Extra)
+		if _, err := stmt.Exec(p.EventID, p.CategoryID, p.Name, p.Email, p.Number, string(extra)); err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) UpdateParticipant(p Participant) error {
+	_, err := s.db.Exec(`UPDATE participants SET name=?,email=?,category_id=?,number=? WHERE id=?`,
+		p.Name, p.Email, p.CategoryID, p.Number, p.ID)
+	return err
+}
+
+func (s *Store) DeleteParticipant(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM participants WHERE id=?`, id)
+	return err
+}
+
+func (s *Store) DeleteAllParticipants(eventID int64) error {
+	_, err := s.db.Exec(`DELETE FROM participants WHERE event_id=?`, eventID)
+	return err
+}
+
+// AssignNumbers memberi nomor sertifikat ke peserta yang belum punya, lalu menyimpan sequence terakhir.
+func (s *Store) AssignNumbers(eventID int64, ps []Participant, format func(seq int) string) error {
+	ev, err := s.GetEvent(eventID)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	seq := ev.NextSeq
+	for i := range ps {
+		if ps[i].Number != "" {
+			continue
+		}
+		ps[i].Number = format(seq)
+		seq++
+		if _, err := tx.Exec(`UPDATE participants SET number=? WHERE id=?`, ps[i].Number, ps[i].ID); err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE events SET next_seq=? WHERE id=?`, seq, eventID); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// ResetNumbers menghapus semua nomor sertifikat event & mengulang sequence dari 1.
+func (s *Store) ResetNumbers(eventID int64) error {
+	if _, err := s.db.Exec(`UPDATE participants SET number='' WHERE event_id=?`, eventID); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`UPDATE events SET next_seq=1 WHERE id=?`, eventID)
+	return err
+}
+
+// ExtraKeys mengembalikan semua kolom tambahan dari Excel yang pernah diimport untuk event.
+func (s *Store) ExtraKeys(eventID int64) ([]string, error) {
+	ps, err := s.ListParticipants(eventID, 0)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for _, p := range ps {
+		for k := range p.Extra {
+			if !seen[k] {
+				seen[k] = true
+				out = append(out, k)
+			}
+		}
+	}
+	return out, nil
+}
+
+// ---------- Template ----------
+
+func scanTemplate(sc interface{ Scan(...any) error }) (Template, error) {
+	var t Template
+	var fields string
+	if err := sc.Scan(&t.ID, &t.EventID, &t.CategoryID, &t.Name, &t.ImagePath, &t.Width, &t.Height, &fields); err != nil {
+		return t, err
+	}
+	_ = json.Unmarshal([]byte(fields), &t.Fields)
+	if t.Fields == nil {
+		t.Fields = []Field{}
+	}
+	return t, nil
+}
+
+const tplCols = `id,event_id,category_id,name,image_path,width,height,fields`
+
+func (s *Store) ListTemplates(eventID int64) ([]Template, error) {
+	rows, err := s.db.Query(`SELECT `+tplCols+` FROM templates WHERE event_id=? ORDER BY id`, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Template{}
+	for rows.Next() {
+		t, err := scanTemplate(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetTemplate(id int64) (Template, error) {
+	return scanTemplate(s.db.QueryRow(`SELECT `+tplCols+` FROM templates WHERE id=?`, id))
+}
+
+func (s *Store) SaveTemplate(t Template) (Template, error) {
+	fields, _ := json.Marshal(t.Fields)
+	if t.ID == 0 {
+		res, err := s.db.Exec(`INSERT INTO templates(event_id,category_id,name,image_path,width,height,fields) VALUES(?,?,?,?,?,?,?)`,
+			t.EventID, t.CategoryID, t.Name, t.ImagePath, t.Width, t.Height, string(fields))
+		if err != nil {
+			return t, err
+		}
+		t.ID, _ = res.LastInsertId()
+		return t, nil
+	}
+	_, err := s.db.Exec(`UPDATE templates SET category_id=?,name=?,fields=? WHERE id=?`,
+		t.CategoryID, t.Name, string(fields), t.ID)
+	return t, err
+}
+
+func (s *Store) DeleteTemplate(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM templates WHERE id=?`, id)
+	return err
+}
