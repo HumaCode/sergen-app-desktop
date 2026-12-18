@@ -23,7 +23,7 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 244, G: 245, B: 250, A: 1},
+		BackgroundColour: &options.RGBA{R: 13, G: 16, B: 36, A: 1}, // sama dengan warna splash
 		DragAndDrop: &options.DragAndDrop{
 			EnableFileDrop:     true,
 			DisableWebViewDrop: true,

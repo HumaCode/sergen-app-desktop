@@ -5,6 +5,7 @@ import EventsPage from "./pages/EventsPage";
 import ParticipantsPage from "./pages/ParticipantsPage";
 import TemplatesPage from "./pages/TemplatesPage";
 import GeneratePage from "./pages/GeneratePage";
+import Splash from "./components/Splash";
 
 export type Page = "events" | "participants" | "templates" | "generate";
 
@@ -23,6 +24,7 @@ export type Ctx = {
 };
 
 export default function App() {
+  const [splash, setSplash] = useState(true);
   const [page, setPage] = useState<Page>("events");
   const [events, setEvents] = useState<Event[]>([]);
   const [eventId, setEventId] = useState<number>(0);
@@ -64,7 +66,9 @@ export default function App() {
   const progress = Object.values(done).filter(Boolean).length;
 
   return (
-    <div className="app">
+    <>
+    {splash && <Splash onDone={() => setSplash(false)} />}
+    <div className={"app" + (splash ? " behind-splash" : " app-enter")}>
       <aside className="sidebar">
         <div className="brand">
           <div className="logo"><Award size={22} /></div>
@@ -131,5 +135,6 @@ export default function App() {
         ))}
       </div>
     </div>
+    </>
   );
 }
