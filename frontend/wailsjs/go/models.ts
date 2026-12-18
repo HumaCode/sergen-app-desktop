@@ -425,6 +425,30 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class VerifySettings {
+	    baseUrl: string;
+	    title: string;
+	    org: string;
+	    exportDir: string;
+	    exported: string;
+	    count: number;
+	    pending: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new VerifySettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.baseUrl = source["baseUrl"];
+	        this.title = source["title"];
+	        this.org = source["org"];
+	        this.exportDir = source["exportDir"];
+	        this.exported = source["exported"];
+	        this.count = source["count"];
+	        this.pending = source["pending"];
+	    }
+	}
 
 }
 

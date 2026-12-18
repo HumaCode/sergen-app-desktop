@@ -12,9 +12,9 @@ export const QR_PRESETS = [
   {
     id: "url",
     icon: Globe,
-    title: "Link website",
-    desc: "Jika punya halaman verifikasi online",
-    text: "https://domain-anda.com/verifikasi?kode={{kode_verifikasi}}",
+    title: "Link verifikasi online",
+    desc: "Dibuka langsung di HP (atur di halaman Verifikasi)",
+    text: "{{link_verifikasi}}",
   },
 ];
 
@@ -22,7 +22,7 @@ type Props = { field: Field; vars: string[]; setField: (p: Partial<Field>) => vo
 
 // Panel pengaturan elemen QR code di editor desain.
 export default function QRProps({ field, vars, setField, onRemove }: Props) {
-  const mode = field.text.trim().startsWith("http") ? "url" : "text";
+  const mode = /^(http|\{\{link_verifikasi\}\})/.test(field.text.trim()) ? "url" : "text";
   const tooLong = field.text.length > 600;
 
   return (

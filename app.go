@@ -53,6 +53,7 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	a.db = db
+	a.applyVerifyBase()
 	go a.AutoBackup()
 }
 
@@ -383,7 +384,7 @@ func (a *App) ImageDataURL(path string) (string, error) {
 
 // Variables: daftar variabel yang bisa dipakai di template untuk event ini.
 func (a *App) Variables(eventID int64) []string {
-	vars := []string{"nama", "nomor", "kode_verifikasi", "kategori", "email", "event", "kode_event", "tanggal", "lokasi"}
+	vars := []string{"nama", "nomor", "kode_verifikasi", "link_verifikasi", "kategori", "email", "event", "kode_event", "tanggal", "lokasi"}
 	extra, _ := a.db.ExtraKeys(eventID)
 	sort.Strings(extra)
 	seen := map[string]bool{}

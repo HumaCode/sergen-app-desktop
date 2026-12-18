@@ -28,6 +28,8 @@ export function DeleteTemplate(arg1:number):Promise<void>;
 
 export function DuplicateEvent(arg1:main.DuplicateOptions):Promise<main.DuplicateResult>;
 
+export function ExportVerifySite(arg1:boolean):Promise<main.VerifySettings>;
+
 export function FontDataURL(arg1:string):Promise<string>;
 
 export function Generate(arg1:main.GenerateOptions):Promise<main.GenerateResult>;
@@ -41,6 +43,8 @@ export function GetEventStats(arg1:number):Promise<main.EventStats>;
 export function GetSMTP():Promise<main.SMTPSettings>;
 
 export function GetTemplate(arg1:number):Promise<store.Template>;
+
+export function GetVerifySettings():Promise<main.VerifySettings>;
 
 export function ImageDataURL(arg1:string):Promise<string>;
 
@@ -99,6 +103,8 @@ export function SaveImportTemplate(arg1:number):Promise<string>;
 export function SaveSMTP(arg1:main.SMTPSettings):Promise<void>;
 
 export function SaveTemplate(arg1:store.Template):Promise<store.Template>;
+
+export function SaveVerifySettings(arg1:main.VerifySettings):Promise<void>;
 
 export function SendEmails(arg1:main.SendEmailOptions):Promise<main.SendEmailResult>;
 

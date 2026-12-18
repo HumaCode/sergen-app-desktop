@@ -50,6 +50,10 @@ export function DuplicateEvent(arg1) {
   return window['go']['main']['App']['DuplicateEvent'](arg1);
 }
 
+export function ExportVerifySite(arg1) {
+  return window['go']['main']['App']['ExportVerifySite'](arg1);
+}
+
 export function FontDataURL(arg1) {
   return window['go']['main']['App']['FontDataURL'](arg1);
 }
@@ -76,6 +80,10 @@ export function GetSMTP() {
 
 export function GetTemplate(arg1) {
   return window['go']['main']['App']['GetTemplate'](arg1);
+}
+
+export function GetVerifySettings() {
+  return window['go']['main']['App']['GetVerifySettings']();
 }
 
 export function ImageDataURL(arg1) {
@@ -192,6 +200,10 @@ export function SaveSMTP(arg1) {
 
 export function SaveTemplate(arg1) {
   return window['go']['main']['App']['SaveTemplate'](arg1);
+}
+
+export function SaveVerifySettings(arg1) {
+  return window['go']['main']['App']['SaveVerifySettings'](arg1);
 }
 
 export function SendEmails(arg1) {

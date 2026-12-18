@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, CalendarDays, Hash, KeyRound, MapPin, Search, ShieldAlert, ShieldCheck, Tag, User } from "lucide-react";
 import { api, errMsg } from "../api";
 import type { Ctx } from "../App";
+import OnlineVerify from "../components/OnlineVerify";
 
 type Result = Awaited<ReturnType<typeof api.verify>>;
 
-export default function VerifyPage({ fail }: Ctx) {
+export default function VerifyPage({ fail, notify }: Ctx) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
@@ -122,6 +123,8 @@ export default function VerifyPage({ fail }: Ctx) {
           ))}
         </div>
       )}
+
+      <OnlineVerify notify={notify} />
     </div>
   );
 }

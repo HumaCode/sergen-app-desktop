@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verifikasi Sertifikat</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --accent:#4f6bff; --violet:#8b5cf6; --ok:#20b48a; --bad:#e8556d; --text:#1d2140; --muted:#6b7190; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; color:var(--text);
+    background:#0d1024; display:flex; flex-direction:column; align-items:center; padding:28px 16px 40px; position:relative; overflow-x:hidden; }
+  .bg { position:fixed; inset:0; z-index:-1; background:radial-gradient(circle at 15% 10%,#3b2b8f 0,transparent 45%),radial-gradient(circle at 90% 30%,#18417a 0,transparent 40%),radial-gradient(circle at 50% 100%,#3a1d63 0,transparent 50%),#0d1024; }
+  .bg i { position:absolute; border-radius:50%; filter:blur(40px); opacity:.45; animation:float 12s ease-in-out infinite; }
+  .bg i:nth-child(1){ width:260px;height:260px;background:#4f6bff;left:-60px;top:20%; }
+  .bg i:nth-child(2){ width:220px;height:220px;background:#8b5cf6;right:-40px;top:55%;animation-delay:-4s; }
+  @keyframes float { 50% { transform:translateY(-40px) scale(1.1); } }
+  header { text-align:center; color:#fff; margin-bottom:22px; animation:in .6s both; }
+  .badge { display:inline-flex; gap:8px; align-items:center; padding:6px 14px; border-radius:30px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.15); font-size:12px; letter-spacing:1.5px; text-transform:uppercase; font-weight:700; }
+  h1 { margin:14px 0 6px; font-size:clamp(24px,5vw,34px); }
+  header p { margin:0; color:#b9c0dd; font-size:14px; }
+  .card { width:100%; max-width:520px; background:#fff; border-radius:22px; box-shadow:0 30px 60px -20px rgba(0,0,0,.5); overflow:hidden; animation:in .6s .1s both; }
+  @keyframes in { from { opacity:0; transform:translateY(16px); } }
+  form { display:flex; gap:8px; padding:18px; border-bottom:1px solid #eceef5; }
+  input { flex:1; min-width:0; font:inherit; font-size:16px; padding:12px 14px; border-radius:12px; border:1.5px solid #dde0ea; letter-spacing:1px; text-transform:uppercase; outline:none; transition:.2s; }
+  input:focus { border-color:var(--accent); box-shadow:0 0 0 4px rgba(79,107,255,.15); }
+  button { font:inherit; font-weight:700; border:none; border-radius:12px; padding:0 18px; color:#fff; cursor:pointer; background:linear-gradient(120deg,var(--accent),var(--violet)); }
+  #out { padding:24px; min-height:160px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .hint { color:var(--muted); font-size:14px; line-height:1.6; }
+  .seal { width:92px; height:92px; border-radius:50%; display:grid; place-items:center; margin-bottom:12px; position:relative; animation:pop .5s cubic-bezier(.2,1.5,.4,1) both; }
+  .seal.ok { background:linear-gradient(135deg,#20b48a,#4fd6a8); box-shadow:0 14px 30px -10px rgba(32,180,138,.7); }
+  .seal.bad { background:linear-gradient(135deg,#e8556d,#f08a6a); box-shadow:0 14px 30px -10px rgba(232,85,109,.7); }
+  .seal.ok::after { content:""; position:absolute; inset:-8px; border-radius:50%; border:2px solid rgba(32,180,138,.4); animation:ring 2s infinite; }
+  @keyframes ring { from { transform:scale(.9); opacity:1; } to { transform:scale(1.35); opacity:0; } }
+  @keyframes pop { from { transform:scale(.3); opacity:0; } }
+  .seal svg { width:46px; height:46px; stroke:#fff; stroke-width:3; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+  .seal svg path { stroke-dasharray:40; stroke-dashoffset:40; animation:draw .5s .35s forwards; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  .status { font-size:20px; font-weight:800; margin:0 0 2px; }
+  .status.ok { color:var(--ok); } .status.bad { color:var(--bad); }
+  .name { font-size:24px; font-weight:800; margin:14px 0 4px; }
+  .sub { color:var(--muted); font-size:14px; margin-bottom:18px; }
+  table { width:100%; border-collapse:collapse; background:#f6f7fd; border-radius:14px; overflow:hidden; text-align:left; font-size:14px; }
+  td { padding:11px 16px; border-top:1px solid #e6e8f3; }
+  tr:first-child td { border-top:none; }
+  td:first-child { color:var(--muted); width:42%; }
+  td:last-child { font-weight:700; }
+  .mono { font-family:Consolas,Menlo,monospace; letter-spacing:.5px; }
+  .spin { width:34px; height:34px; border-radius:50%; border:3px solid #e3e6f5; border-top-color:var(--accent); animation:sp .8s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  footer { margin-top:22px; color:#7d85a8; font-size:12px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="bg"><i></i><i></i></div>
+<header>
+  <span class="badge">&#128737; Verifikasi Resmi</span>
+  <h1 id="title">Verifikasi Sertifikat</h1>
+  <p>Masukkan kode verifikasi yang tertera di sertifikat</p>
+</header>
+<div class="card">
+  <form id="f">
+    <input id="code" placeholder="CONTOH: K7QX-M2PA" autocomplete="off" maxlength="20">
+    <button>Cek</button>
+  </form>
+  <div id="out"><p class="hint">Scan QR code pada sertifikat, atau ketik kode verifikasi 8 karakter di atas.</p></div>
+</div>
+<footer id="foot"></footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
+const pretty = (n) => n.length === 8 ? n.slice(0, 4) + "-" + n.slice(4) : n;
+
+async function sha256(t) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+fetch("meta.json").then((r) => r.json()).then((m) => {
+  if (m.title) { $("title").textContent = m.title; document.title = m.title; }
+  $("foot").textContent = (m.org ? m.org + " · " : "") + "Data diperbarui " + (m.updated || "-");
+}).catch(() => {});
+
+async function check(raw) {
+  const n = norm(raw);
+  if (n.length < 6) { $("out").innerHTML = '<p class="hint">Kode verifikasi terdiri dari 8 huruf/angka, mis. <b>K7QX-M2PA</b>.</p>'; return; }
+  $("code").value = pretty(n);
+  history.replaceState(null, "", "?c=" + pretty(n));
+  $("out").innerHTML = '<div class="spin"></div>';
+  try {
+    const r = await fetch("c/" + (await sha256(n)) + ".json", { cache: "no-store" });
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    const rows = [["Nomor sertifikat", d.number, 1], ["Event", d.event], ["Kategori", d.category], ["Tanggal", d.date], ["Lokasi", d.location], ["Kode verifikasi", pretty(n), 1]]
+      .filter((x) => x[1]).map((x) => `<tr><td>${x[0]}</td><td class="${x[2] ? "mono" : ""}">${esc(x[1])}</td></tr>`).join("");
+    $("out").innerHTML = `<div class="seal ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <p class="status ok">Sertifikat SAH</p><div class="name">${esc(d.name)}</div>
+      <div class="sub">tercatat resmi sebagai ${esc(d.category || "peserta")}</div><table>${rows}</table>`;
+  } catch {
+    $("out").innerHTML = `<div class="seal bad"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></div>
+      <p class="status bad">Tidak ditemukan</p>
+      <p class="hint">Kode <b class="mono">${esc(pretty(n))}</b> tidak terdaftar. Periksa kembali penulisannya (huruf O dan angka 0, huruf I dan angka 1), atau hubungi panitia.</p>`;
+  }
+}
+
+$("f").addEventListener("submit", (e) => { e.preventDefault(); check($("code").value); });
+const q = new URLSearchParams(location.search).get("c") || location.hash.slice(1);
+if (q) check(q);
+</script>
+</body>
+</html>

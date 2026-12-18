@@ -63,6 +63,9 @@ export type BackupInfo = {
   createdAt: string; computer: string; events: number; participants: number; templates: number;
   auto: boolean; path: string; size: number; names: string[] | null;
 };
+export type VerifySettings = {
+  baseUrl: string; title: string; org: string; exportDir: string; exported: string; count: number; pending: number;
+};
 export type EmailTemplate = { subject: string; body: string };
 export type EmailProgress = { done: number; total: number; id: number; name: string; ok: boolean; error: string; sentAt: string };
 export type SendEmailResult = { sent: number; failed: number; skipped: number; cancelled: boolean };
@@ -136,6 +139,9 @@ export const api = {
   pickBackup: (): Promise<BackupInfo | null> => G.PickBackup(),
   restoreBackup: (path: string): Promise<{ safetyBackup: string; smtpReset: boolean }> => G.RestoreBackup(path),
   openBackupFolder: (): Promise<void> => G.OpenBackupFolder(),
+  getVerifySettings: (): Promise<VerifySettings> => G.GetVerifySettings(),
+  saveVerifySettings: (s: VerifySettings): Promise<void> => G.SaveVerifySettings(s),
+  exportVerifySite: (pick: boolean): Promise<VerifySettings> => G.ExportVerifySite(pick),
   getSMTP: (): Promise<SMTPSettings> => G.GetSMTP(),
   saveSMTP: (s: SMTPSettings): Promise<void> => G.SaveSMTP(s),
   testSMTP: (s: SMTPSettings, to: string): Promise<void> => G.TestSMTP(s, to),

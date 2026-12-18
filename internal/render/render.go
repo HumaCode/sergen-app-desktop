@@ -91,6 +91,9 @@ func LoadImage(path string) (image.Image, error) {
 var varRe = regexp.MustCompile(`\{\{\s*([a-zA-Z0-9_]+)\s*\}\}`)
 
 // Vars menyusun nilai variabel untuk seorang peserta.
+// VerifyLink membuat link verifikasi online dari kode (diset oleh aplikasi).
+var VerifyLink = func(code string) string { return code }
+
 func Vars(ev store.Event, p store.Participant) map[string]string {
 	v := map[string]string{}
 	for k, val := range p.Extra {
@@ -105,6 +108,7 @@ func Vars(ev store.Event, p store.Participant) map[string]string {
 	v["tanggal"] = ev.Date
 	v["lokasi"] = ev.Location
 	v["kode_verifikasi"] = p.VerifyCode
+	v["link_verifikasi"] = VerifyLink(p.VerifyCode)
 	return v
 }
 
