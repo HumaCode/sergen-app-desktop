@@ -180,7 +180,7 @@ function Header({ event }: { event: Event }) {
   );
 }
 
-function Ring({ pct, label, sub, running, done }: { pct: number; label: string; sub: string; running: boolean; done: boolean }) {
+export function Ring({ pct, label, sub, running, done, icon }: { pct: number; label: string; sub: string; running: boolean; done: boolean; icon?: React.ReactNode }) {
   const r = 70, c = 2 * Math.PI * r;
   return (
     <div className={"ring" + (running ? " running" : "") + (done ? " done" : "")}>
@@ -208,7 +208,7 @@ function Ring({ pct, label, sub, running, done }: { pct: number; label: string; 
           </svg>
         ) : running ? (
           <>
-            <span className="doc-stack"><FileText size={26} /></span>
+            <span className="doc-stack">{icon ?? <FileText size={26} />}</span>
             <b>{Math.round(pct * 100)}%</b>
             <span>{label}</span>
           </>

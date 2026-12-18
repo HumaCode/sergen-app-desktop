@@ -3,7 +3,7 @@ import * as Go from "../wailsjs/go/main/App";
 import { EventsOn, OnFileDrop, OnFileDropOff } from "../wailsjs/runtime/runtime";
 import { useEffect, useRef, useState } from "react";
 
-export type EventStats = { participants: number; categories: number; templates: number; numbered: number };
+export type EventStats = { participants: number; categories: number; templates: number; numbered: number; emailed: number };
 
 // useFileDrop: aktifkan drag & drop file dari Windows Explorer selama komponen tampil.
 export function useFileDrop(exts: string[], onDrop: (path: string) => void) {
@@ -40,6 +40,7 @@ export type Category = { id: number; eventId: number; name: string; count: numbe
 export type Participant = {
   id: number; eventId: number; categoryId: number; categoryName: string;
   name: string; email: string; number: string; verifyCode: string; extra: Record<string, string>;
+  emailStatus: "" | "sent" | "failed"; emailSentAt: string; emailError: string;
 };
 export type Field = {
   id: string; text: string; x: number; y: number; fontSize: number; font: string;
@@ -54,6 +55,13 @@ export type Sheet = { headers: string[]; rows: string[][] };
 export type FontInfo = { name: string; path: string; file: string };
 export type GenerateResult = { outputDir: string; count: number; errors: string[]; seconds: number };
 export type Progress = { done: number; total: number; name: string };
+export type SMTPSettings = {
+  host: string; port: number; security: "starttls" | "ssl" | "none"; username: string; password: string;
+  hasPassword: boolean; fromName: string; fromAddr: string; delayMs: number;
+};
+export type EmailTemplate = { subject: string; body: string };
+export type EmailProgress = { done: number; total: number; id: number; name: string; ok: boolean; error: string; sentAt: string };
+export type SendEmailResult = { sent: number; failed: number; skipped: number; cancelled: boolean };
 
 const G = Go as any;
 
@@ -115,6 +123,18 @@ export const api = {
   generateOne: (o: { participantId: number; png: boolean; pdf: boolean; replaceLast: boolean; outputDir: string }):
     Promise<{ dir: string; files: string[]; removed: string[]; number: string }> => G.GenerateOne(o),
   onProgress: (cb: (p: Progress) => void) => EventsOn("generate:progress", cb),
+
+  getSMTP: (): Promise<SMTPSettings> => G.GetSMTP(),
+  saveSMTP: (s: SMTPSettings): Promise<void> => G.SaveSMTP(s),
+  testSMTP: (s: SMTPSettings, to: string): Promise<void> => G.TestSMTP(s, to),
+  getEmailTemplate: (eventId: number): Promise<EmailTemplate> => G.GetEmailTemplate(eventId),
+  saveEmailTemplate: (eventId: number, t: EmailTemplate): Promise<void> => G.SaveEmailTemplate(eventId, t),
+  previewEmail: (eventId: number, participantId: number, t: EmailTemplate):
+    Promise<{ to: string; subject: string; body: string; attachment: string; html: string }> => G.PreviewEmail(eventId, participantId, t),
+  sendEmails: (o: { eventId: number; categoryIds: number[]; participantIds: number[]; skipSent: boolean; onlyFailed: boolean }):
+    Promise<SendEmailResult> => G.SendEmails(o),
+  cancelSendEmails: (): Promise<void> => G.CancelSendEmails(),
+  onEmailProgress: (cb: (p: EmailProgress) => void) => EventsOn("email:progress", cb),
 };
 
 export function errMsg(e: unknown): string {

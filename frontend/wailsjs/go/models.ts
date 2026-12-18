@@ -19,11 +19,46 @@ export namespace importer {
 
 export namespace main {
 	
+	export class EmailPreview {
+	    to: string;
+	    subject: string;
+	    body: string;
+	    attachment: string;
+	    html: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EmailPreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.to = source["to"];
+	        this.subject = source["subject"];
+	        this.body = source["body"];
+	        this.attachment = source["attachment"];
+	        this.html = source["html"];
+	    }
+	}
+	export class EmailTemplate {
+	    subject: string;
+	    body: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EmailTemplate(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.subject = source["subject"];
+	        this.body = source["body"];
+	    }
+	}
 	export class EventStats {
 	    participants: number;
 	    categories: number;
 	    templates: number;
 	    numbered: number;
+	    emailed: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new EventStats(source);
@@ -35,6 +70,7 @@ export namespace main {
 	        this.categories = source["categories"];
 	        this.templates = source["templates"];
 	        this.numbered = source["numbered"];
+	        this.emailed = source["emailed"];
 	    }
 	}
 	export class FontInfo {
@@ -175,6 +211,72 @@ export namespace main {
 	        this.duplicates = source["duplicates"];
 	    }
 	}
+	export class SMTPSettings {
+	    host: string;
+	    port: number;
+	    security: string;
+	    username: string;
+	    password: string;
+	    hasPassword: boolean;
+	    fromName: string;
+	    fromAddr: string;
+	    delayMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SMTPSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.security = source["security"];
+	        this.username = source["username"];
+	        this.password = source["password"];
+	        this.hasPassword = source["hasPassword"];
+	        this.fromName = source["fromName"];
+	        this.fromAddr = source["fromAddr"];
+	        this.delayMs = source["delayMs"];
+	    }
+	}
+	export class SendEmailOptions {
+	    eventId: number;
+	    categoryIds: number[];
+	    participantIds: number[];
+	    skipSent: boolean;
+	    onlyFailed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SendEmailOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.eventId = source["eventId"];
+	        this.categoryIds = source["categoryIds"];
+	        this.participantIds = source["participantIds"];
+	        this.skipSent = source["skipSent"];
+	        this.onlyFailed = source["onlyFailed"];
+	    }
+	}
+	export class SendEmailResult {
+	    sent: number;
+	    failed: number;
+	    skipped: number;
+	    cancelled: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new SendEmailResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sent = source["sent"];
+	        this.failed = source["failed"];
+	        this.skipped = source["skipped"];
+	        this.cancelled = source["cancelled"];
+	    }
+	}
 	export class VerifyResult {
 	    found: boolean;
 	    participant: store.Participant;
@@ -301,6 +403,9 @@ export namespace store {
 	    email: string;
 	    number: string;
 	    verifyCode: string;
+	    emailStatus: string;
+	    emailSentAt: string;
+	    emailError: string;
 	    extra: Record<string, string>;
 	
 	    static createFrom(source: any = {}) {
@@ -317,6 +422,9 @@ export namespace store {
 	        this.email = source["email"];
 	        this.number = source["number"];
 	        this.verifyCode = source["verifyCode"];
+	        this.emailStatus = source["emailStatus"];
+	        this.emailSentAt = source["emailSentAt"];
+	        this.emailError = source["emailError"];
 	        this.extra = source["extra"];
 	    }
 	}

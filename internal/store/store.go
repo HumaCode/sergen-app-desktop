@@ -38,6 +38,9 @@ type Participant struct {
 	Email        string            `json:"email"`
 	Number       string            `json:"number"`
 	VerifyCode   string            `json:"verifyCode"` // kode verifikasi unik, mis. K7QX-M2PA
+	EmailStatus  string            `json:"emailStatus"` // "" | "sent" | "failed"
+	EmailSentAt  string            `json:"emailSentAt"`
+	EmailError   string            `json:"emailError"`
 	Extra        map[string]string `json:"extra"`
 }
 
@@ -115,6 +118,12 @@ CREATE TABLE IF NOT EXISTS templates(
 		`ALTER TABLE events ADD COLUMN last_output TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE participants ADD COLUMN file_base TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE participants ADD COLUMN verify_code TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE participants ADD COLUMN email_status TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE participants ADD COLUMN email_sent_at TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE participants ADD COLUMN email_error TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE events ADD COLUMN email_subject TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE events ADD COLUMN email_body TEXT NOT NULL DEFAULT ''`,
+		`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 	} {
 		if _, err := s.db.Exec(q); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			return err
@@ -267,7 +276,7 @@ func (s *Store) DeleteCategory(id int64) error {
 
 // ListParticipants: categoryID 0 = semua kategori.
 func (s *Store) ListParticipants(eventID, categoryID int64) ([]Participant, error) {
-	q := `SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.verify_code,p.extra
+	q := `SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.verify_code,p.email_status,p.email_sent_at,p.email_error,p.extra
 		FROM participants p JOIN categories c ON c.id=p.category_id WHERE p.event_id=?`
 	args := []any{eventID}
 	if categoryID != 0 {
@@ -284,7 +293,8 @@ func (s *Store) ListParticipants(eventID, categoryID int64) ([]Participant, erro
 	for rows.Next() {
 		var p Participant
 		var extra string
-		if err := rows.Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &p.VerifyCode, &extra); err != nil {
+		if err := rows.Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &p.VerifyCode,
+			&p.EmailStatus, &p.EmailSentAt, &p.EmailError, &extra); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(extra), &p.Extra)
@@ -299,9 +309,10 @@ func (s *Store) ListParticipants(eventID, categoryID int64) ([]Participant, erro
 func (s *Store) GetParticipant(id int64) (Participant, error) {
 	var p Participant
 	var extra string
-	err := s.db.QueryRow(`SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.verify_code,p.extra
+	err := s.db.QueryRow(`SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.verify_code,p.email_status,p.email_sent_at,p.email_error,p.extra
 		FROM participants p JOIN categories c ON c.id=p.category_id WHERE p.id=?`, id).
-		Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &p.VerifyCode, &extra)
+		Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &p.VerifyCode,
+			&p.EmailStatus, &p.EmailSentAt, &p.EmailError, &extra)
 	_ = json.Unmarshal([]byte(extra), &p.Extra)
 	if p.Extra == nil {
 		p.Extra = map[string]string{}
@@ -637,4 +648,33 @@ func (s *Store) FindForVerify(input string) (*Participant, error) {
 	}
 	p, err := s.GetParticipant(id)
 	return &p, err
+}
+
+// ---------- Pengaturan & email ----------
+
+func (s *Store) GetSetting(key string) string {
+	var v string
+	s.db.QueryRow(`SELECT value FROM settings WHERE key=?`, key).Scan(&v)
+	return v
+}
+
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+	return err
+}
+
+func (s *Store) EmailTemplate(eventID int64) (subject, body string) {
+	s.db.QueryRow(`SELECT email_subject,email_body FROM events WHERE id=?`, eventID).Scan(&subject, &body)
+	return
+}
+
+func (s *Store) SetEmailTemplate(eventID int64, subject, body string) error {
+	_, err := s.db.Exec(`UPDATE events SET email_subject=?, email_body=? WHERE id=?`, subject, body, eventID)
+	return err
+}
+
+// SetEmailStatus mencatat hasil pengiriman email untuk satu peserta.
+func (s *Store) SetEmailStatus(id int64, status, sentAt, errMsg string) error {
+	_, err := s.db.Exec(`UPDATE participants SET email_status=?, email_sent_at=?, email_error=? WHERE id=?`, status, sentAt, errMsg, id)
+	return err
 }

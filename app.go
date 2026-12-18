@@ -113,6 +113,7 @@ type EventStats struct {
 	Categories   int `json:"categories"`
 	Templates    int `json:"templates"`
 	Numbered     int `json:"numbered"` // peserta yang sudah punya nomor (sudah pernah di-generate)
+	Emailed      int `json:"emailed"`  // email sertifikat terkirim
 }
 
 func (a *App) GetEventStats(eventID int64) (EventStats, error) {
@@ -130,6 +131,9 @@ func (a *App) GetEventStats(eventID int64) (EventStats, error) {
 	for _, p := range ps {
 		if p.Number != "" {
 			s.Numbered++
+		}
+		if p.EmailStatus == "sent" {
+			s.Emailed++
 		}
 	}
 	tpls, err := a.db.ListTemplates(eventID)

@@ -14,6 +14,10 @@ export function AddParticipant(arg1) {
   return window['go']['main']['App']['AddParticipant'](arg1);
 }
 
+export function CancelSendEmails() {
+  return window['go']['main']['App']['CancelSendEmails']();
+}
+
 export function DeleteAllParticipants(arg1) {
   return window['go']['main']['App']['DeleteAllParticipants'](arg1);
 }
@@ -46,8 +50,16 @@ export function GenerateOne(arg1) {
   return window['go']['main']['App']['GenerateOne'](arg1);
 }
 
+export function GetEmailTemplate(arg1) {
+  return window['go']['main']['App']['GetEmailTemplate'](arg1);
+}
+
 export function GetEventStats(arg1) {
   return window['go']['main']['App']['GetEventStats'](arg1);
+}
+
+export function GetSMTP() {
+  return window['go']['main']['App']['GetSMTP']();
 }
 
 export function GetTemplate(arg1) {
@@ -106,6 +118,10 @@ export function Preview(arg1, arg2) {
   return window['go']['main']['App']['Preview'](arg1, arg2);
 }
 
+export function PreviewEmail(arg1, arg2, arg3) {
+  return window['go']['main']['App']['PreviewEmail'](arg1, arg2, arg3);
+}
+
 export function PreviewNumber(arg1) {
   return window['go']['main']['App']['PreviewNumber'](arg1);
 }
@@ -130,6 +146,10 @@ export function ResetNumbers(arg1) {
   return window['go']['main']['App']['ResetNumbers'](arg1);
 }
 
+export function SaveEmailTemplate(arg1, arg2) {
+  return window['go']['main']['App']['SaveEmailTemplate'](arg1, arg2);
+}
+
 export function SaveEvent(arg1) {
   return window['go']['main']['App']['SaveEvent'](arg1);
 }
@@ -138,12 +158,24 @@ export function SaveImportTemplate(arg1) {
   return window['go']['main']['App']['SaveImportTemplate'](arg1);
 }
 
+export function SaveSMTP(arg1) {
+  return window['go']['main']['App']['SaveSMTP'](arg1);
+}
+
 export function SaveTemplate(arg1) {
   return window['go']['main']['App']['SaveTemplate'](arg1);
 }
 
+export function SendEmails(arg1) {
+  return window['go']['main']['App']['SendEmails'](arg1);
+}
+
 export function ShowFile(arg1) {
   return window['go']['main']['App']['ShowFile'](arg1);
+}
+
+export function TestSMTP(arg1, arg2) {
+  return window['go']['main']['App']['TestSMTP'](arg1, arg2);
 }
 
 export function UpdateParticipant(arg1) {

@@ -10,6 +10,8 @@ export function AddFont():Promise<main.FontInfo>;
 
 export function AddParticipant(arg1:store.Participant):Promise<void>;
 
+export function CancelSendEmails():Promise<void>;
+
 export function DeleteAllParticipants(arg1:number):Promise<void>;
 
 export function DeleteCategory(arg1:number):Promise<void>;
@@ -26,7 +28,11 @@ export function Generate(arg1:main.GenerateOptions):Promise<main.GenerateResult>
 
 export function GenerateOne(arg1:main.GenerateOneOptions):Promise<main.GenerateOneResult>;
 
+export function GetEmailTemplate(arg1:number):Promise<main.EmailTemplate>;
+
 export function GetEventStats(arg1:number):Promise<main.EventStats>;
+
+export function GetSMTP():Promise<main.SMTPSettings>;
 
 export function GetTemplate(arg1:number):Promise<store.Template>;
 
@@ -56,6 +62,8 @@ export function PickOutputDir():Promise<string>;
 
 export function Preview(arg1:store.Template,arg2:number):Promise<string>;
 
+export function PreviewEmail(arg1:number,arg2:number,arg3:main.EmailTemplate):Promise<main.EmailPreview>;
+
 export function PreviewNumber(arg1:store.Event):Promise<string>;
 
 export function PreviewParticipant(arg1:number):Promise<string>;
@@ -68,13 +76,21 @@ export function Renumber(arg1:number):Promise<number>;
 
 export function ResetNumbers(arg1:number):Promise<void>;
 
+export function SaveEmailTemplate(arg1:number,arg2:main.EmailTemplate):Promise<void>;
+
 export function SaveEvent(arg1:store.Event):Promise<store.Event>;
 
 export function SaveImportTemplate(arg1:number):Promise<string>;
 
+export function SaveSMTP(arg1:main.SMTPSettings):Promise<void>;
+
 export function SaveTemplate(arg1:store.Template):Promise<store.Template>;
 
+export function SendEmails(arg1:main.SendEmailOptions):Promise<main.SendEmailResult>;
+
 export function ShowFile(arg1:string):Promise<void>;
+
+export function TestSMTP(arg1:main.SMTPSettings,arg2:string):Promise<void>;
 
 export function UpdateParticipant(arg1:store.Participant):Promise<store.Participant>;
 

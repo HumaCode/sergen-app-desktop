@@ -281,3 +281,10 @@ func (p *PDF) AddPage(jpg []byte, w, h int) {
 }
 
 func (p *PDF) Save(path string) error { return p.doc.OutputFileAndClose(path) }
+
+// Bytes menulis PDF ke memori (mis. untuk lampiran email).
+func (p *PDF) Bytes() ([]byte, error) {
+	var buf bytes.Buffer
+	err := p.doc.Output(&buf)
+	return buf.Bytes(), err
+}

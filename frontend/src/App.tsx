@@ -8,15 +8,17 @@ import GeneratePage from "./pages/GeneratePage";
 import Splash from "./components/Splash";
 import VerifyPage from "./pages/VerifyPage";
 import { DialogHost } from "./components/Dialog";
-import { ShieldCheck } from "lucide-react";
+import { Mail, ShieldCheck } from "lucide-react";
+import EmailPage from "./pages/EmailPage";
 
-export type Page = "events" | "participants" | "templates" | "generate" | "verify";
+export type Page = "events" | "participants" | "templates" | "generate" | "email" | "verify";
 
 const NAV = [
   { id: "events" as Page, label: "Event", desc: "Info & penomoran", icon: CalendarDays },
   { id: "participants" as Page, label: "Peserta", desc: "Import dari Excel", icon: Users },
   { id: "templates" as Page, label: "Desain", desc: "Atur posisi teks", icon: LayoutTemplate },
   { id: "generate" as Page, label: "Generate", desc: "PDF & PNG", icon: Sparkles },
+  { id: "email" as Page, label: "Email", desc: "Kirim ke peserta", icon: Mail },
 ];
 
 export type Ctx = {
@@ -65,6 +67,7 @@ export default function App() {
     participants: (stats?.participants ?? 0) > 0,
     templates: (stats?.templates ?? 0) > 0,
     generate: (stats?.numbered ?? 0) > 0,
+    email: (stats?.emailed ?? 0) > 0,
   };
   const progress = Object.values(done).filter(Boolean).length;
 
@@ -96,8 +99,8 @@ export default function App() {
             </div>
           )}
           <div className="ev-progress">
-            <div className="ev-bar"><div style={{ width: `${(progress / 4) * 100}%` }} /></div>
-            <small>{progress}/4 langkah selesai</small>
+            <div className="ev-bar"><div style={{ width: `${(progress / NAV.length) * 100}%` }} /></div>
+            <small>{progress}/{NAV.length} langkah selesai</small>
           </div>
         </div>
 
@@ -132,6 +135,7 @@ export default function App() {
           {page === "participants" && event && <ParticipantsPage {...ctx} event={event} />}
           {page === "templates" && event && <TemplatesPage {...ctx} event={event} />}
           {page === "generate" && event && <GeneratePage {...ctx} event={event} />}
+          {page === "email" && event && <EmailPage {...ctx} event={event} />}
           {page === "verify" && <VerifyPage {...ctx} />}
         </div>
       </main>
