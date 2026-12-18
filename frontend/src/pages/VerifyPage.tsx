@@ -83,9 +83,29 @@ export default function VerifyPage({ fail }: Ctx) {
               <span className="vr-icon"><ShieldAlert size={34} /></span>
               <div>
                 <h2>Tidak ditemukan</h2>
-                <p>Kode <code>{checked.length > 60 ? checked.slice(0, 60) + "…" : checked}</code> tidak terdaftar. Sertifikat mungkin palsu, atau kode salah ketik.</p>
+                <p>Kode <code>{checked.length > 60 ? checked.slice(0, 60) + "…" : checked}</code> tidak terdaftar persis.</p>
               </div>
             </div>
+          )}
+          {!res.found && res.suggestions.length > 0 && (
+            <div className="vr-suggest">
+              <b>Mungkin maksud Anda:</b>
+              {res.suggestions.map((s) => (
+                <button key={s.participantId} className="vr-sug" onClick={() => { const v = s.number || s.verifyCode; setQ(v); check(v); }}>
+                  <code>{s.number || s.verifyCode}</code>
+                  <span>{s.name}</span>
+                  <small className="muted">{s.eventName}</small>
+                </button>
+              ))}
+              <p className="hint">Perhatikan huruf yang mirip: <b>I</b> (huruf i) vs <b>1</b> (angka satu), <b>O</b> vs <b>0</b>. XII = 12 dalam angka Romawi.</p>
+            </div>
+          )}
+          {!res.found && res.suggestions.length === 0 && (
+            <ul className="vr-reasons">
+              <li>Kode/nomor salah ketik, coba periksa lagi tiap hurufnya.</li>
+              <li>Sertifikat baru dilihat lewat <b>Preview</b>; nomor &amp; kode resmi baru dibuat saat <b>Generate</b>.</li>
+              <li>Sertifikat bukan diterbitkan dari aplikasi ini (kemungkinan palsu).</li>
+            </ul>
           )}
         </div>
       )}

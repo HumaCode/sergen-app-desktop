@@ -118,8 +118,13 @@ func TestImportAndGenerate(t *testing.T) {
 			t.Fatalf("verifikasi %q gagal: %+v %v", in, v.Participant.Name, err)
 		}
 	}
-	if v, _ := a.Verify("ZZZZ-ZZZZ"); v.Found {
-		t.Fatal("kode palsu dianggap sah")
+	if v, _ := a.Verify("ZZZZ-ZZZZ"); v.Found || len(v.Suggestions) != 0 {
+		t.Fatal("kode palsu dianggap sah / diberi saran")
+	}
+	// salah ketik seperti di lapangan: huruf ekstra & XII -> XI1
+	v, err := a.Verify("001/ISEMNAS/XI1/2026")
+	if err != nil || v.Found || len(v.Suggestions) == 0 || v.Suggestions[0].Number != "001/SEMNAS/XII/2026" {
+		t.Fatalf("saran salah ketik: found=%v %+v %v", v.Found, v.Suggestions, err)
 	}
 
 	// edit nama lalu generate ulang 1 orang di folder generate terakhir

@@ -180,6 +180,7 @@ export namespace main {
 	    participant: store.Participant;
 	    event: store.Event;
 	    image: string;
+	    suggestions: store.Suggestion[];
 	
 	    static createFrom(source: any = {}) {
 	        return new VerifyResult(source);
@@ -191,6 +192,7 @@ export namespace main {
 	        this.participant = this.convertValues(source["participant"], store.Participant);
 	        this.event = this.convertValues(source["event"], store.Event);
 	        this.image = source["image"];
+	        this.suggestions = this.convertValues(source["suggestions"], store.Suggestion);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -316,6 +318,26 @@ export namespace store {
 	        this.number = source["number"];
 	        this.verifyCode = source["verifyCode"];
 	        this.extra = source["extra"];
+	    }
+	}
+	export class Suggestion {
+	    participantId: number;
+	    number: string;
+	    verifyCode: string;
+	    name: string;
+	    eventName: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Suggestion(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.participantId = source["participantId"];
+	        this.number = source["number"];
+	        this.verifyCode = source["verifyCode"];
+	        this.name = source["name"];
+	        this.eventName = source["eventName"];
 	    }
 	}
 	export class Template {

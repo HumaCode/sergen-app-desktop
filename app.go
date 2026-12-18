@@ -920,10 +920,11 @@ func zipDir(dir, dst string) error {
 // ================= Verifikasi =================
 
 type VerifyResult struct {
-	Found       bool              `json:"found"`
-	Participant store.Participant `json:"participant"`
-	Event       store.Event       `json:"event"`
-	Image       string            `json:"image"` // render sertifikat (data URL), kosong jika desain tidak ada
+	Found       bool               `json:"found"`
+	Participant store.Participant  `json:"participant"`
+	Event       store.Event        `json:"event"`
+	Image       string             `json:"image"`       // render sertifikat (data URL), kosong jika desain tidak ada
+	Suggestions []store.Suggestion `json:"suggestions"` // jika tidak ditemukan: nomor/kode yang mirip
 }
 
 // Verify memeriksa kode verifikasi (atau nomor sertifikat) dari QR / ketikan.
@@ -931,8 +932,13 @@ type VerifyResult struct {
 func (a *App) Verify(input string) (VerifyResult, error) {
 	var res VerifyResult
 	input = extractCode(input)
+	res.Suggestions = []store.Suggestion{}
 	p, err := a.db.FindForVerify(input)
-	if err != nil || p == nil {
+	if err != nil {
+		return res, err
+	}
+	if p == nil {
+		res.Suggestions, err = a.db.SuggestForVerify(input)
 		return res, err
 	}
 	ev, err := a.db.GetEvent(p.EventID)

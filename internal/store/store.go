@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -526,6 +527,94 @@ func NormalizeCode(s string) string {
 		return k[:4] + "-" + k[4:]
 	}
 	return k
+}
+
+// Suggestion: kandidat nomor/kode yang mirip dengan input yang salah ketik.
+type Suggestion struct {
+	ParticipantID int64  `json:"participantId"`
+	Number        string `json:"number"`
+	VerifyCode    string `json:"verifyCode"`
+	Name          string `json:"name"`
+	EventName     string `json:"eventName"`
+}
+
+// looseKey menyamakan karakter yang sering tertukar: I/L/1 -> I, O/0 -> O,
+// dan membuang spasi serta tanda baca.
+func looseKey(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(s) {
+		switch {
+		case r == '1' || r == 'L':
+			b.WriteRune('I')
+		case r == '0':
+			b.WriteRune('O')
+		case (r >= 'A' && r <= 'Z') || (r >= '2' && r <= '9'):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func editDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	cur := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(rb)]
+}
+
+// SuggestForVerify mencari nomor sertifikat / kode verifikasi yang mirip (maks 5).
+func (s *Store) SuggestForVerify(input string) ([]Suggestion, error) {
+	key := looseKey(input)
+	if len(key) < 4 {
+		return []Suggestion{}, nil
+	}
+	rows, err := s.db.Query(`SELECT p.id,p.number,p.verify_code,p.name,e.name FROM participants p
+		JOIN events e ON e.id=p.event_id WHERE p.number<>'' OR p.verify_code<>''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type scored struct {
+		s Suggestion
+		d int
+	}
+	var all []scored
+	maxD := 1 + len(key)/8 // toleransi naik untuk input panjang
+	for rows.Next() {
+		var sg Suggestion
+		if err := rows.Scan(&sg.ParticipantID, &sg.Number, &sg.VerifyCode, &sg.Name, &sg.EventName); err != nil {
+			return nil, err
+		}
+		d := 1 << 30
+		for _, cand := range []string{sg.Number, sg.VerifyCode} {
+			if cand != "" {
+				d = min(d, editDistance(key, looseKey(cand)))
+			}
+		}
+		if d <= maxD {
+			all = append(all, scored{sg, d})
+		}
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].d < all[j].d })
+	out := []Suggestion{}
+	for i := 0; i < len(all) && i < 5; i++ {
+		out = append(out, all[i].s)
+	}
+	return out, rows.Err()
 }
 
 // FindForVerify mencari peserta dari semua event berdasarkan kode verifikasi

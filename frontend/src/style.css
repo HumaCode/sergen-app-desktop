@@ -549,6 +549,12 @@ tr.flash td { animation: flashOk 1.2s ease; }
 th, td { padding: 8px 10px; }
 .split.narrow-left { grid-template-columns: 220px 1fr; gap: 16px; }
 .split { gap: 16px; }
+.vr-suggest { margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
+.vr-sug { justify-content: flex-start; gap: 12px; padding: 10px 14px; border-radius: 11px; font-weight: 500; }
+.vr-sug code { background: var(--accent-soft); color: var(--accent); font-size: 13px; }
+.vr-sug:hover:not(:disabled) { border-color: var(--accent); background: #fbfcff; }
+.vr-sug small { margin-left: auto; font-weight: 400; }
+.vr-reasons { margin: 16px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; line-height: 1.8; }
 @media (max-width: 1150px) {
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .gen-layout, .editor { grid-template-columns: 1fr; }

@@ -104,7 +104,10 @@ export const api = {
   }): Promise<GenerateResult> => G.Generate(o),
   openFolder: (p: string): Promise<void> => G.OpenFolder(p),
   showFile: (p: string): Promise<void> => G.ShowFile(p),
-  verify: (input: string): Promise<{ found: boolean; participant: Participant; event: Event; image: string }> => G.Verify(input),
+  verify: (input: string): Promise<{
+    found: boolean; participant: Participant; event: Event; image: string;
+    suggestions: { participantId: number; number: string; verifyCode: string; name: string; eventName: string }[];
+  }> => G.Verify(input),
   lastOutput: (eventId: number): Promise<string> => G.LastOutput(eventId),
   previewParticipant: (id: number): Promise<string> => G.PreviewParticipant(id),
   generateOne: (o: { participantId: number; png: boolean; pdf: boolean; replaceLast: boolean; outputDir: string }):
