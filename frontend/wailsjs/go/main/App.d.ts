@@ -46,6 +46,8 @@ export function ListParticipants(arg1:number,arg2:number):Promise<Array<store.Pa
 
 export function ListTemplates(arg1:number):Promise<Array<store.Template>>;
 
+export function OpenFile(arg1:string):Promise<void>;
+
 export function OpenFolder(arg1:string):Promise<void>;
 
 export function PickExcelFile():Promise<string>;
@@ -67,6 +69,8 @@ export function Renumber(arg1:number):Promise<number>;
 export function ResetNumbers(arg1:number):Promise<void>;
 
 export function SaveEvent(arg1:store.Event):Promise<store.Event>;
+
+export function SaveImportTemplate(arg1:number):Promise<string>;
 
 export function SaveTemplate(arg1:store.Template):Promise<store.Template>;
 

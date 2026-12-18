@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FileDown } from "lucide-react";
 import { ArrowRight, Check, FileSpreadsheet, Pencil, Plus, RefreshCw, Search, Trash2, Upload, UserPlus, Users, X } from "lucide-react";
 import { api, Category, Event, Participant, Sheet, useFileDrop } from "../api";
 import type { Ctx } from "../App";
@@ -104,6 +105,27 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
 
   const dragging = useFileDrop([".xlsx", ".xlsm", ".csv"], openSheet);
 
+  const downloadTemplate = async () => {
+    try {
+      const path = await api.saveImportTemplate(event.id);
+      if (!path) return;
+      const open = await dialog.confirm({
+        title: "Template tersimpan",
+        tone: "info",
+        icon: <FileSpreadsheet size={24} />,
+        message: <>Isi data peserta di file ini, simpan, lalu seret ke halaman ini atau klik <b>Import Excel</b>.</>,
+        details: [
+          { label: "File", value: path.split(/[\\/]/).pop() },
+          { label: "Kolom wajib", value: "Nama Lengkap" },
+          { label: "Baris contoh", value: "otomatis dilewati saat import" },
+        ],
+        confirmText: "Buka di Excel",
+        cancelText: "Nanti saja",
+      });
+      if (open) api.openFile(path);
+    } catch (e) { fail(e); }
+  };
+
   const startImport = async () => {
     try { const path = await api.pickExcelFile(); if (path) openSheet(path); } catch (e) { fail(e); }
   };
@@ -192,6 +214,7 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
         </div>
         <div className="actions">
           {total > 0 && <button className="danger ghost" onClick={delAll}><Trash2 size={15} /> Hapus semua</button>}
+          <button onClick={downloadTemplate} title="Download contoh format Excel untuk import"><FileDown size={15} /> Template Excel</button>
           <button onClick={() => setShowAdd((v) => !v)}><UserPlus size={15} /> Tambah manual</button>
           <button className="primary" onClick={startImport}><FileSpreadsheet size={16} /> Import Excel</button>
         </div>
@@ -244,12 +267,19 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
           )}
 
           {list.length === 0 ? (
-            <button className="dropzone" onClick={startImport}>
-              <span className="dz-icon"><Upload size={28} /></span>
-              <b>Seret file Excel ke sini</b>
-              <span>atau klik untuk memilih file .xlsx / .csv</span>
-              <small>Baris pertama harus berisi judul kolom, mis. <code>Nama</code>, <code>Email</code>, <code>Kategori</code></small>
-            </button>
+            <>
+              <button className="dropzone" onClick={startImport}>
+                <span className="dz-icon"><Upload size={28} /></span>
+                <b>Seret file Excel ke sini</b>
+                <span>atau klik untuk memilih file .xlsx / .csv</span>
+                <small>Baris pertama harus berisi judul kolom, mis. <code>Nama</code>, <code>Email</code>, <code>Kategori</code></small>
+              </button>
+              <div className="tpl-hint">
+                <FileDown size={18} />
+                <span>Belum punya file? <b>Download template Excel</b> yang sudah berisi format kolom &amp; contoh pengisian.</span>
+                <button className="small primary" onClick={downloadTemplate}>Download template</button>
+              </div>
+            </>
           ) : (
             <div className="table-wrap">
               <table>

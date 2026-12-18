@@ -86,6 +86,10 @@ export function ListTemplates(arg1) {
   return window['go']['main']['App']['ListTemplates'](arg1);
 }
 
+export function OpenFile(arg1) {
+  return window['go']['main']['App']['OpenFile'](arg1);
+}
+
 export function OpenFolder(arg1) {
   return window['go']['main']['App']['OpenFolder'](arg1);
 }
@@ -128,6 +132,10 @@ export function ResetNumbers(arg1) {
 
 export function SaveEvent(arg1) {
   return window['go']['main']['App']['SaveEvent'](arg1);
+}
+
+export function SaveImportTemplate(arg1) {
+  return window['go']['main']['App']['SaveImportTemplate'](arg1);
 }
 
 export function SaveTemplate(arg1) {

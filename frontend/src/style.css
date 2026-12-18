@@ -589,6 +589,9 @@ button.danger-solid { background: var(--danger); color: #fff; border-color: var(
 button.danger-solid:hover:not(:disabled) { background: #d13a3f; border-color: #d13a3f; }
 .tone-warning .dlg-actions .primary { background: linear-gradient(135deg, #f0a020, #d98a00); box-shadow: 0 4px 14px -4px rgba(217,138,0,.6); }
 .dlg-keys { font-size: 11px; color: var(--soft); margin-top: 2px; }
+.tpl-hint { display: flex; align-items: center; gap: 12px; background: var(--accent-soft); border: 1px solid #dbe1ff; color: #3a4bb0; border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+.tpl-hint span { flex: 1; }
+
 @media (max-width: 1150px) {
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .gen-layout, .editor { grid-template-columns: 1fr; }

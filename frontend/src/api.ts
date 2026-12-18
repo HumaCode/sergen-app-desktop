@@ -77,6 +77,8 @@ export const api = {
   deleteAllParticipants: (eventId: number): Promise<void> => G.DeleteAllParticipants(eventId),
   pickExcelFile: (): Promise<string> => G.PickExcelFile(),
   readExcel: (path: string): Promise<Sheet> => G.ReadExcel(path),
+  saveImportTemplate: (eventId: number): Promise<string> => G.SaveImportTemplate(eventId),
+  openFile: (path: string): Promise<void> => G.OpenFile(path),
   importExcel: (m: {
     path: string; eventId: number; nameCol: number; emailCol: number; categoryCol: number;
     numberCol: number; defaultCategoryId: number; skipDuplicates: boolean;

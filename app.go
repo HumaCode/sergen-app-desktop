@@ -187,6 +187,46 @@ func (a *App) PickExcelFile() (string, error) {
 
 func (a *App) ReadExcel(path string) (importer.Sheet, error) { return importer.Read(path) }
 
+// SaveImportTemplate menyimpan file Excel contoh format import peserta.
+// Mengembalikan path file, atau "" jika user membatalkan.
+func (a *App) SaveImportTemplate(eventID int64) (string, error) {
+	ev, err := a.db.GetEvent(eventID)
+	if err != nil {
+		return "", err
+	}
+	cats, err := a.db.ListCategories(eventID)
+	if err != nil {
+		return "", err
+	}
+	names := make([]string, 0, len(cats))
+	for _, c := range cats {
+		names = append(names, c.Name)
+	}
+	if len(names) == 1 { // beri contoh kategori lain agar fungsi kolom terlihat
+		names = append(names, "Pembicara", "Panitia")
+	}
+	path, err := wr.SaveFileDialog(a.ctx, wr.SaveDialogOptions{
+		Title:           "Simpan template Excel peserta",
+		DefaultFilename: safeName("Template Peserta - "+ev.Name) + ".xlsx",
+		Filters:         []wr.FileFilter{{DisplayName: "Excel (*.xlsx)", Pattern: "*.xlsx"}},
+	})
+	if err != nil || path == "" {
+		return "", err
+	}
+	if !strings.EqualFold(filepath.Ext(path), ".xlsx") {
+		path += ".xlsx"
+	}
+	if err := importer.WriteTemplate(path, ev.Name, names); err != nil {
+		return "", fmt.Errorf("gagal membuat template: %w (file sedang dibuka di Excel?)", err)
+	}
+	return path, nil
+}
+
+// OpenFile membuka file dengan aplikasi bawaan Windows (mis. Excel).
+func (a *App) OpenFile(path string) error {
+	return exec.Command("cmd", "/c", "start", "", path).Start()
+}
+
 type ImportMapping struct {
 	Path              string `json:"path"`
 	EventID           int64  `json:"eventId"`
@@ -229,7 +269,7 @@ func (a *App) ImportExcel(m ImportMapping) (ImportResult, error) {
 	var ps []store.Participant
 	for _, row := range sh.Rows {
 		name := col(row, m.NameCol)
-		if name == "" {
+		if name == "" || importer.IsTemplateExample(name, col(row, m.EmailCol)) {
 			res.Skipped++
 			continue
 		}
