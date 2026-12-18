@@ -124,6 +124,9 @@ export const api = {
     Promise<{ dir: string; files: string[]; removed: string[]; number: string }> => G.GenerateOne(o),
   onProgress: (cb: (p: Progress) => void) => EventsOn("generate:progress", cb),
 
+  duplicateEvent: (o: { sourceId: number; name: string; code: string; date: string; location: string;
+    templates: boolean; email: boolean; participants: boolean }):
+    Promise<{ event: Event; categories: number; templates: number; participants: number }> => G.DuplicateEvent(o),
   getSMTP: (): Promise<SMTPSettings> => G.GetSMTP(),
   saveSMTP: (s: SMTPSettings): Promise<void> => G.SaveSMTP(s),
   testSMTP: (s: SMTPSettings, to: string): Promise<void> => G.TestSMTP(s, to),

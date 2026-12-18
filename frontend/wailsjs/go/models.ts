@@ -19,6 +19,68 @@ export namespace importer {
 
 export namespace main {
 	
+	export class DuplicateOptions {
+	    sourceId: number;
+	    name: string;
+	    code: string;
+	    date: string;
+	    location: string;
+	    templates: boolean;
+	    email: boolean;
+	    participants: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DuplicateOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sourceId = source["sourceId"];
+	        this.name = source["name"];
+	        this.code = source["code"];
+	        this.date = source["date"];
+	        this.location = source["location"];
+	        this.templates = source["templates"];
+	        this.email = source["email"];
+	        this.participants = source["participants"];
+	    }
+	}
+	export class DuplicateResult {
+	    event: store.Event;
+	    categories: number;
+	    templates: number;
+	    participants: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DuplicateResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.event = this.convertValues(source["event"], store.Event);
+	        this.categories = source["categories"];
+	        this.templates = source["templates"];
+	        this.participants = source["participants"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class EmailPreview {
 	    to: string;
 	    subject: string;

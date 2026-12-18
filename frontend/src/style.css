@@ -614,6 +614,14 @@ button.danger-solid:hover:not(:disabled) { background: #d13a3f; border-color: #d
 input.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(232,85,109,.12); }
 .actions.end { justify-content: flex-end; }
 .hint svg { vertical-align: -1px; }
+.modal.dup { width: 600px; }
+.dup-opts { display: flex; flex-direction: column; gap: 8px; }
+.dup-opts .opt-row { margin-top: 0; }
+.dup-fixed { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 10px 14px; border-radius: 12px; background: #e9f8f2; color: #13704f; }
+.dup-fixed small { font-weight: 400; color: #4c8f75; }
+.ev-item { position: relative; }
+.ev-dup { margin-left: auto; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--accent); background: #fff; box-shadow: var(--shadow-sm); flex: none; opacity: .75; transition: .2s; }
+.ev-dup:hover { opacity: 1; background: var(--accent); color: #fff; transform: scale(1.08); }
 .opt-row { width: 100%; margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; text-align: left; background: #f7f8fc; border: 1px solid var(--line-2); box-shadow: none; transition: .25s; }
 .opt-row b { display: block; font-size: 13.5px; }
 .opt-row small { display: block; color: var(--soft); font-size: 12px; font-weight: 400; margin-top: 2px; }

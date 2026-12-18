@@ -38,6 +38,10 @@ export function DeleteTemplate(arg1) {
   return window['go']['main']['App']['DeleteTemplate'](arg1);
 }
 
+export function DuplicateEvent(arg1) {
+  return window['go']['main']['App']['DuplicateEvent'](arg1);
+}
+
 export function FontDataURL(arg1) {
   return window['go']['main']['App']['FontDataURL'](arg1);
 }

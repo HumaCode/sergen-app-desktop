@@ -22,6 +22,8 @@ export function DeleteParticipant(arg1:number):Promise<void>;
 
 export function DeleteTemplate(arg1:number):Promise<void>;
 
+export function DuplicateEvent(arg1:main.DuplicateOptions):Promise<main.DuplicateResult>;
+
 export function FontDataURL(arg1:string):Promise<string>;
 
 export function Generate(arg1:main.GenerateOptions):Promise<main.GenerateResult>;

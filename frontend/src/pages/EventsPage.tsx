@@ -3,6 +3,8 @@ import { ArrowRight, CalendarDays, Hash, LayoutTemplate, MapPin, Plus, RotateCcw
 import { api, Event, EventStats } from "../api";
 import type { Ctx } from "../App";
 import { dialog } from "../components/Dialog";
+import DuplicateModal from "../components/DuplicateModal";
+import { Copy } from "lucide-react";
 
 const EMPTY: Event = {
   id: 0, name: "", code: "", date: "", location: "",
@@ -31,6 +33,8 @@ type Props = Ctx & {
 };
 
 export default function EventsPage({ events, stats, selectedId, onSelect, reload, notify, fail, go, changed }: Props) {
+  const [dup, setDup] = useState(false);
+  const dupSource = events.find((x) => x.id === selectedId);
   const [form, setForm] = useState<Event>(EMPTY);
   const [sample, setSample] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -140,6 +144,10 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
 
   return (
     <div className="page">
+      {dup && dupSource && (
+        <DuplicateModal source={dupSource} stats={stats} notify={notify}
+          onClose={() => setDup(false)} onDone={async (e) => { await reload(); onSelect(e.id); changed(); }} />
+      )}
       <header className="hero">
         <div className="hero-text">
           <span className="eyebrow"><CalendarDays size={14} /> Langkah 1</span>
@@ -171,6 +179,9 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
                 <b>{e.name}</b>
                 <small>{[e.code, e.date].filter(Boolean).join(" · ") || "—"}</small>
               </span>
+              {e.id === selectedId && (
+                <span className="ev-dup" title="Duplikat event ini" onClick={(x) => { x.stopPropagation(); setDup(true); }}><Copy size={14} /></span>
+              )}
             </button>
           ))}
           <button className="ev-item add" onClick={() => onSelect(0)}>
@@ -247,6 +258,7 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
           <div className="actions">
             {!isNew && <button className="danger ghost" onClick={del}><Trash2 size={15} /> Hapus</button>}
             {!isNew && <button className="ghost" onClick={reset}><RotateCcw size={15} /> Reset nomor</button>}
+            {!isNew && <button className="ghost" onClick={() => setDup(true)}><Copy size={15} /> Duplikat</button>}
             <span className="grow" />
             <button className="primary" onClick={save} disabled={!form.name.trim() || (!dirty && !isNew)}>
               <Save size={15} /> {isNew ? "Buat event" : "Simpan"}
