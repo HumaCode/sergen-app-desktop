@@ -313,6 +313,7 @@ func (a *App) Variables(eventID int64) []string {
 type FontInfo struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+	File string `json:"file"`
 }
 
 func (a *App) ListFonts() []FontInfo {
@@ -326,7 +327,12 @@ func (a *App) ListFonts() []FontInfo {
 				continue
 			}
 			seen[strings.ToLower(n)] = true
-			out = append(out, FontInfo{Name: strings.TrimSuffix(n, filepath.Ext(n)), Path: filepath.Join(dir, n)})
+			p := filepath.Join(dir, n)
+			name := render.FontName(p)
+			if name == "" {
+				name = strings.TrimSuffix(n, filepath.Ext(n))
+			}
+			out = append(out, FontInfo{Name: name, Path: p, File: n})
 		}
 	}
 	add(filepath.Join(a.dataDir, "fonts"))
@@ -445,10 +451,11 @@ var badFileChars = regexp.MustCompile(`[\\/:*?"<>|]+`)
 
 func safeName(s string) string {
 	s = strings.TrimSpace(badFileChars.ReplaceAllString(s, "-"))
-	if len(s) > 120 {
-		s = s[:120]
+	if r := []rune(s); len(r) > 150 {
+		s = string(r[:150])
 	}
-	return s
+	// Windows tidak mengizinkan nama file diakhiri titik/spasi
+	return strings.TrimRight(s, ". ")
 }
 
 func (a *App) Generate(o GenerateOptions) (GenerateResult, error) {
@@ -547,7 +554,9 @@ func (a *App) Generate(o GenerateOptions) (GenerateResult, error) {
 		defer mu.Unlock()
 		base := safeName(p.Name)
 		if p.Number != "" {
-			base = safeName(fmt.Sprintf("%s - %s", lastSegmentNumber(p.Number), p.Name))
+			// nama di depan, lalu nomor sertifikat lengkap ("/" menjadi "-")
+			num := strings.Trim(safeName(p.Number), "- ")
+			base = safeName(fmt.Sprintf("%s - %s", p.Name, num))
 		}
 		usedNames[base]++
 		if n := usedNames[base]; n > 1 {
@@ -644,17 +653,6 @@ func firstNonEmpty(s ...string) string {
 		}
 	}
 	return "sertifikat"
-}
-
-// lastSegmentNumber: "001/SEMNAS/XII/2026" -> "001" agar nama file ringkas & urut.
-func lastSegmentNumber(n string) string {
-	parts := strings.FieldsFunc(n, func(r rune) bool { return r == '/' || r == '\\' })
-	for _, p := range parts {
-		if regexp.MustCompile(`^\d+$`).MatchString(p) {
-			return p
-		}
-	}
-	return n
 }
 
 func copyFile(src, dst string) error {

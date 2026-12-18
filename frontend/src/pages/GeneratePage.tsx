@@ -184,13 +184,38 @@ function Ring({ pct, label, sub, running, done }: { pct: number; label: string; 
   const r = 70, c = 2 * Math.PI * r;
   return (
     <div className={"ring" + (running ? " running" : "") + (done ? " done" : "")}>
-      <svg width="180" height="180" viewBox="0 0 180 180">
+      {running && <span className="ring-halo" />}
+      {done && <><span className="ring-burst" /><span className="ring-burst b2" /></>}
+      <svg className="ring-svg" width="180" height="180" viewBox="0 0 180 180">
+        <defs>
+          <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#4f6bff" />
+            <stop offset="100%" stopColor="#b07bff" />
+          </linearGradient>
+        </defs>
         <circle cx="90" cy="90" r={r} className="ring-bg" />
         <circle cx="90" cy="90" r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} />
       </svg>
+      {running && (
+        <svg className="ring-spin" width="180" height="180" viewBox="0 0 180 180">
+          <circle cx="90" cy="90" r={84} strokeDasharray={`60 ${2 * Math.PI * 84}`} />
+        </svg>
+      )}
       <div className="ring-label">
-        {done ? <Check size={46} strokeWidth={3} /> : <b>{label}</b>}
-        <span>{sub}</span>
+        {done ? (
+          <svg className="check-draw" width="64" height="64" viewBox="0 0 24 24">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        ) : running ? (
+          <>
+            <span className="doc-stack"><FileText size={26} /></span>
+            <b>{Math.round(pct * 100)}%</b>
+            <span>{label}</span>
+          </>
+        ) : (
+          <><b>{label}</b><span>{sub}</span></>
+        )}
+        {done && <span className="done-text">{sub}</span>}
       </div>
     </div>
   );

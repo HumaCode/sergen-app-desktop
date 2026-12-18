@@ -97,6 +97,9 @@ func TestImportAndGenerate(t *testing.T) {
 	if ps[0].Number == "" || ps[99].Number == "" || ps[0].Number == ps[99].Number {
 		t.Fatalf("penomoran: %q %q", ps[0].Number, ps[99].Number)
 	}
+	if _, err := os.Stat(filepath.Join(g.OutputDir, "pdf", "Peserta Ke-1 - 001-SEMNAS-XII-2026.pdf")); err != nil {
+		t.Fatalf("format nama file salah: %v (contoh: %s)", err, filepath.Base(pdfs[0]))
+	}
 	t.Logf("100 sertifikat dalam %.2fs, contoh nomor %s, contoh file %s", g.Seconds, ps[0].Number, filepath.Base(pdfs[0]))
 }
 

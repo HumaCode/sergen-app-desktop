@@ -50,7 +50,7 @@ export type Template = {
   width: number; height: number; fields: Field[];
 };
 export type Sheet = { headers: string[]; rows: string[][] };
-export type FontInfo = { name: string; path: string };
+export type FontInfo = { name: string; path: string; file: string };
 export type GenerateResult = { outputDir: string; count: number; errors: string[]; seconds: number };
 export type Progress = { done: number; total: number; name: string };
 

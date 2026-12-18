@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { AlignCenter, AlignLeft, AlignRight, ArrowRight, Eye, ImagePlus, LayoutTemplate, Move, Plus, Save, Trash2, Type, Upload, X } from "lucide-react";
 import { api, Category, cssFontFamily, Event, Field, FontInfo, Participant, Template, useFileDrop } from "../api";
 import type { Ctx } from "../App";
+import FontPicker from "../components/FontPicker";
 
 type Props = Ctx & { event: Event };
 
@@ -217,13 +218,7 @@ export default function TemplatesPage({ event, notify, fail, changed, go }: Prop
                   ))}
                 </div>
                 <label>Font
-                  <div className="row tight">
-                    <select value={field.font} onChange={(e) => setField({ font: e.target.value })}>
-                      <option value="">Arial (default)</option>
-                      {fonts.map((f) => <option key={f.path} value={f.path}>{f.name}</option>)}
-                    </select>
-                    <button className="small" title="Tambah font .ttf" onClick={addFont}><Plus size={13} /> TTF</button>
-                  </div>
+                  <FontPicker fonts={fonts} value={field.font} onChange={(font) => setField({ font })} onAddFont={addFont} />
                 </label>
                 <div className="row tight">
                   <label>Ukuran (px)

@@ -40,6 +40,7 @@ export namespace main {
 	export class FontInfo {
 	    name: string;
 	    path: string;
+	    file: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new FontInfo(source);
@@ -49,6 +50,7 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.path = source["path"];
+	        this.file = source["file"];
 	    }
 	}
 	export class GenerateOptions {
