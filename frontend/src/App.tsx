@@ -7,6 +7,7 @@ import TemplatesPage from "./pages/TemplatesPage";
 import GeneratePage from "./pages/GeneratePage";
 import Splash from "./components/Splash";
 import VerifyPage from "./pages/VerifyPage";
+import { DialogHost } from "./components/Dialog";
 import { ShieldCheck } from "lucide-react";
 
 export type Page = "events" | "participants" | "templates" | "generate" | "verify";
@@ -70,6 +71,7 @@ export default function App() {
   return (
     <>
     {splash && <Splash onDone={() => setSplash(false)} />}
+    <DialogHost />
     <div className={"app" + (splash ? " behind-splash" : " app-enter")}>
       <aside className="sidebar">
         <div className="brand">

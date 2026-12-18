@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, Hash, LayoutTemplate, MapPin, Plus, RotateCcw, Save, Sparkles, Tag, Trash2, Users } from "lucide-react";
 import { api, Event, EventStats } from "../api";
 import type { Ctx } from "../App";
+import { dialog } from "../components/Dialog";
 
 const EMPTY: Event = {
   id: 0, name: "", code: "", date: "", location: "",
@@ -62,10 +63,19 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
       const formatChanged = !!old && (old.numberFormat !== form.numberFormat || old.code !== form.code);
       const saved = await api.saveEvent(form);
       let msg = isNew ? `Event "${saved.name}" dibuat 🎉` : "Perubahan disimpan";
-      if (formatChanged && (stats?.numbered ?? 0) > 0 &&
-        confirm(`${stats!.numbered} peserta sudah punya nomor dengan format lama.\n\n` +
-          `Perbarui SEMUA nomor ke format baru (urut mulai dari 1)?\n` +
-          `Kode verifikasi tidak berubah. Setelah itu, generate ulang sertifikatnya.`)) {
+      if (formatChanged && (stats?.numbered ?? 0) > 0 && await dialog.confirm({
+        title: "Perbarui nomor yang sudah ada?",
+        tone: "warning",
+        icon: <Hash size={24} />,
+        message: <><b>{stats!.numbered} peserta</b> sudah punya nomor dengan format lama. Tulis ulang semuanya ke format baru?</>,
+        details: [
+          { label: "Format baru", value: <code>{form.numberFormat}</code> },
+          { label: "Contoh", value: <span className="mono">{sample}</span> },
+          { label: "Kode verifikasi", value: "tidak berubah" },
+        ],
+        confirmText: "Perbarui semua",
+        cancelText: "Biarkan nomor lama",
+      })) {
         const n = await api.renumber(saved.id);
         msg = `${n} nomor sertifikat diperbarui. Silakan generate ulang.`;
       }
@@ -78,13 +88,34 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
   };
 
   const del = async () => {
-    if (!form.id || !confirm(`Hapus event "${form.name}" beserta semua peserta & desainnya?`)) return;
+    if (!form.id || !(await dialog.confirm({
+      title: "Hapus event ini?",
+      tone: "danger",
+      message: <>Event <b>{form.name}</b> beserta <b>semua peserta, kategori, dan desainnya</b> akan dihapus permanen. File sertifikat yang sudah di-generate tidak ikut terhapus.</>,
+      details: stats ? [
+        { label: "Peserta", value: stats.participants },
+        { label: "Desain", value: stats.templates },
+      ] : undefined,
+      typeToConfirm: stats && stats.participants > 0 ? "HAPUS" : undefined,
+      confirmText: "Hapus event",
+    }))) return;
     try { await api.deleteEvent(form.id); onSelect(0); await reload(); notify("Event dihapus"); } catch (e) { fail(e); }
   };
 
   const renumberAll = async () => {
-    if (!form.id || !confirm(`Tulis ulang semua nomor sertifikat dengan format "${form.numberFormat}"?\n` +
-      `Contoh: ${sample}\n\nUrutan mulai dari 1, kode verifikasi tidak berubah. Setelah itu generate ulang sertifikatnya.`)) return;
+    if (!form.id || !(await dialog.confirm({
+      title: "Terapkan format ke semua nomor?",
+      tone: "warning",
+      icon: <Hash size={24} />,
+      message: "Semua nomor sertifikat ditulis ulang dengan format saat ini, urut mulai dari 1. Setelah itu, generate ulang sertifikatnya.",
+      details: [
+        { label: "Format", value: <code>{form.numberFormat}</code> },
+        { label: "Urutan", value: "mulai dari 1" },
+        { label: "Jumlah", value: `${stats?.numbered ?? 0} peserta bernomor` },
+        { label: "Kode verifikasi", value: "tidak berubah" },
+      ],
+      confirmText: "Tulis ulang nomor",
+    }))) return;
     try {
       const n = await api.renumber(form.id);
       await reload();
@@ -94,7 +125,13 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
   };
 
   const reset = async () => {
-    if (!form.id || !confirm("Reset semua nomor sertifikat event ini dan mulai lagi dari 1?")) return;
+    if (!form.id || !(await dialog.confirm({
+      title: "Reset nomor sertifikat?",
+      tone: "warning",
+      icon: <RotateCcw size={24} />,
+      message: "Semua nomor dikosongkan dan urutan mulai lagi dari 1. Nomor baru dibuat saat generate berikutnya.",
+      confirmText: "Reset nomor",
+    }))) return;
     try { await api.resetNumbers(form.id); await reload(); changed(); notify("Nomor sertifikat direset"); } catch (e) { fail(e); }
   };
 

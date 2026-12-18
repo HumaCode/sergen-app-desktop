@@ -3,6 +3,7 @@ import { ArrowRight, Check, FileSpreadsheet, Pencil, Plus, RefreshCw, Search, Tr
 import { api, Category, Event, Participant, Sheet, useFileDrop } from "../api";
 import type { Ctx } from "../App";
 import RegenModal from "../components/RegenModal";
+import { dialog } from "../components/Dialog";
 
 type Props = Ctx & { event: Event };
 
@@ -37,8 +38,14 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
   // peserta yang diedit setelah sertifikatnya pernah dibuat
   const [stale, setStale] = useState<Set<number>>(new Set());
 
-  const startEdit = (p: Participant) => {
-    if (editing && editing.id !== p.id && !confirm("Batalkan perubahan pada baris yang sedang diedit?")) return;
+  const startEdit = async (p: Participant) => {
+    if (editing && editing.id !== p.id && !(await dialog.confirm({
+      title: "Buang perubahan?",
+      tone: "warning",
+      message: <>Baris <b>{editing.name || "(tanpa nama)"}</b> sedang diedit dan belum disimpan.</>,
+      confirmText: "Buang & edit baris lain",
+      cancelText: "Kembali mengedit",
+    }))) return;
     setEditing({ ...p, extra: { ...(p.extra || {}) } });
   };
 
@@ -119,11 +126,25 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
     try { await api.addCategory(event.id, newCat); setNewCat(""); reload(); changed(); } catch (e) { fail(e); }
   };
   const delCat = async (c: Category) => {
-    if (!confirm(`Hapus kategori "${c.name}"? ${c.count} peserta di dalamnya ikut terhapus.`)) return;
+    if (!(await dialog.confirm({
+      title: `Hapus kategori "${c.name}"?`,
+      tone: "danger",
+      message: c.count > 0
+        ? <><b>{c.count} peserta</b> di dalam kategori ini ikut terhapus.</>
+        : "Kategori ini kosong.",
+      confirmText: "Hapus kategori",
+    }))) return;
     try { await api.deleteCategory(c.id); if (catFilter === c.id) setCatFilter(0); reload(); changed(); } catch (e) { fail(e); }
   };
   const renameCat = async (c: Category) => {
-    const n = prompt("Nama kategori baru", c.name);
+    const n = await dialog.prompt({
+      title: "Ganti nama kategori",
+      label: "Nama kategori",
+      defaultValue: c.name,
+      placeholder: "mis. Pembicara",
+      validate: (v) => !v ? "Nama tidak boleh kosong"
+        : cats.some((x) => x.id !== c.id && x.name.toLowerCase() === v.toLowerCase()) ? "Kategori dengan nama ini sudah ada" : null,
+    });
     if (!n || n === c.name) return;
     try { await api.renameCategory(c.id, n); reload(); } catch (e) { fail(e); }
   };
@@ -141,7 +162,13 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
     try { await api.deleteParticipant(p.id); setList((l) => l.filter((x) => x.id !== p.id)); reload(); changed(); } catch (e) { fail(e); }
   };
   const delAll = async () => {
-    if (!confirm(`Hapus SEMUA peserta di event "${event.name}"?`)) return;
+    if (!(await dialog.confirm({
+      title: "Hapus semua peserta?",
+      tone: "danger",
+      message: <>Semua <b>{total} peserta</b> di event <b>{event.name}</b> akan dihapus permanen, termasuk nomor & kode verifikasinya.</>,
+      typeToConfirm: "HAPUS",
+      confirmText: "Hapus semua",
+    }))) return;
     try { await api.deleteAllParticipants(event.id); reload(); changed(); notify("Semua peserta dihapus"); } catch (e) { fail(e); }
   };
 

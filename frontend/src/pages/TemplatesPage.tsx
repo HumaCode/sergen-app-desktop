@@ -5,6 +5,7 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowRight, Eye, ImagePlus, LayoutT
 import { api, Category, cssFontFamily, Event, Field, FontInfo, Participant, Template, useFileDrop } from "../api";
 import type { Ctx } from "../App";
 import FontPicker from "../components/FontPicker";
+import { dialog } from "../components/Dialog";
 
 type Props = Ctx & { event: Event };
 
@@ -84,12 +85,24 @@ export default function TemplatesPage({ event, notify, fail, changed, go }: Prop
   };
 
   const del = async () => {
-    if (!cur || !confirm(`Hapus template "${cur.name}"?`)) return;
+    if (!cur || !(await dialog.confirm({
+      title: "Hapus desain ini?",
+      tone: "danger",
+      message: <>Desain <b>{cur.name}</b> beserta posisi teks & QR-nya akan dihapus.</>,
+      confirmText: "Hapus desain",
+    }))) return;
     try { await api.deleteTemplate(cur.id); await reload(-1); changed(); } catch (e) { fail(e); }
   };
 
-  const switchTo = (t: Template) => {
-    if (dirty && !confirm("Perubahan belum disimpan. Tetap pindah?")) return;
+  const switchTo = async (t: Template) => {
+    if (t.id === cur?.id) return;
+    if (dirty && !(await dialog.confirm({
+      title: "Perubahan belum disimpan",
+      tone: "warning",
+      message: <>Perubahan pada desain <b>{cur?.name}</b> akan hilang jika pindah sekarang.</>,
+      confirmText: "Buang & pindah",
+      cancelText: "Tetap di sini",
+    }))) return;
     setCur(t);
   };
 
