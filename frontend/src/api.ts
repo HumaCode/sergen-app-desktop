@@ -59,6 +59,10 @@ export type SMTPSettings = {
   host: string; port: number; security: "starttls" | "ssl" | "none"; username: string; password: string;
   hasPassword: boolean; fromName: string; fromAddr: string; delayMs: number;
 };
+export type BackupInfo = {
+  createdAt: string; computer: string; events: number; participants: number; templates: number;
+  auto: boolean; path: string; size: number; names: string[] | null;
+};
 export type EmailTemplate = { subject: string; body: string };
 export type EmailProgress = { done: number; total: number; id: number; name: string; ok: boolean; error: string; sentAt: string };
 export type SendEmailResult = { sent: number; failed: number; skipped: number; cancelled: boolean };
@@ -127,6 +131,11 @@ export const api = {
   duplicateEvent: (o: { sourceId: number; name: string; code: string; date: string; location: string;
     templates: boolean; email: boolean; participants: boolean }):
     Promise<{ event: Event; categories: number; templates: number; participants: number }> => G.DuplicateEvent(o),
+  createBackup: (): Promise<BackupInfo | null> => G.CreateBackup(),
+  listBackups: (): Promise<BackupInfo[]> => G.ListBackups(),
+  pickBackup: (): Promise<BackupInfo | null> => G.PickBackup(),
+  restoreBackup: (path: string): Promise<{ safetyBackup: string; smtpReset: boolean }> => G.RestoreBackup(path),
+  openBackupFolder: (): Promise<void> => G.OpenBackupFolder(),
   getSMTP: (): Promise<SMTPSettings> => G.GetSMTP(),
   saveSMTP: (s: SMTPSettings): Promise<void> => G.SaveSMTP(s),
   testSMTP: (s: SMTPSettings, to: string): Promise<void> => G.TestSMTP(s, to),

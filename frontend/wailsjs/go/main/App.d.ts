@@ -10,7 +10,11 @@ export function AddFont():Promise<main.FontInfo>;
 
 export function AddParticipant(arg1:store.Participant):Promise<void>;
 
+export function AutoBackup():Promise<void>;
+
 export function CancelSendEmails():Promise<void>;
+
+export function CreateBackup():Promise<main.BackupInfo>;
 
 export function DeleteAllParticipants(arg1:number):Promise<void>;
 
@@ -44,6 +48,8 @@ export function ImportExcel(arg1:main.ImportMapping):Promise<main.ImportResult>;
 
 export function LastOutput(arg1:number):Promise<string>;
 
+export function ListBackups():Promise<Array<main.BackupInfo>>;
+
 export function ListCategories(arg1:number):Promise<Array<store.Category>>;
 
 export function ListEvents():Promise<Array<store.Event>>;
@@ -54,9 +60,13 @@ export function ListParticipants(arg1:number,arg2:number):Promise<Array<store.Pa
 
 export function ListTemplates(arg1:number):Promise<Array<store.Template>>;
 
+export function OpenBackupFolder():Promise<void>;
+
 export function OpenFile(arg1:string):Promise<void>;
 
 export function OpenFolder(arg1:string):Promise<void>;
+
+export function PickBackup():Promise<main.BackupInfo>;
 
 export function PickExcelFile():Promise<string>;
 
@@ -77,6 +87,8 @@ export function RenameCategory(arg1:number,arg2:string):Promise<void>;
 export function Renumber(arg1:number):Promise<number>;
 
 export function ResetNumbers(arg1:number):Promise<void>;
+
+export function RestoreBackup(arg1:string):Promise<main.RestoreResult>;
 
 export function SaveEmailTemplate(arg1:number,arg2:main.EmailTemplate):Promise<void>;
 

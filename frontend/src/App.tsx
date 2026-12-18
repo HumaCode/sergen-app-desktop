@@ -8,7 +8,8 @@ import GeneratePage from "./pages/GeneratePage";
 import Splash from "./components/Splash";
 import VerifyPage from "./pages/VerifyPage";
 import { DialogHost } from "./components/Dialog";
-import { Mail, ShieldCheck } from "lucide-react";
+import { DatabaseBackup, Mail, ShieldCheck } from "lucide-react";
+import BackupModal from "./components/BackupModal";
 import EmailPage from "./pages/EmailPage";
 
 export type Page = "events" | "participants" | "templates" | "generate" | "email" | "verify";
@@ -30,6 +31,7 @@ export type Ctx = {
 
 export default function App() {
   const [splash, setSplash] = useState(true);
+  const [backup, setBackup] = useState(false);
   const [page, setPage] = useState<Page>("events");
   const [events, setEvents] = useState<Event[]>([]);
   const [eventId, setEventId] = useState<number>(0);
@@ -75,6 +77,7 @@ export default function App() {
     <>
     {splash && <Splash onDone={() => setSplash(false)} />}
     <DialogHost />
+    {backup && <BackupModal notify={notify} onClose={() => setBackup(false)} />}
     <div className={"app" + (splash ? " behind-splash" : " app-enter")}>
       <aside className="sidebar">
         <div className="brand">
@@ -124,6 +127,9 @@ export default function App() {
           <span className="nav-text"><b>Verifikasi</b><small>Cek keaslian sertifikat</small></span>
         </button>
 
+        <button className="backup-nav" onClick={() => setBackup(true)}>
+          <DatabaseBackup size={16} /> <span>Backup & restore</span>
+        </button>
         <div className="side-foot">Data tersimpan lokal di komputer ini</div>
       </aside>
 

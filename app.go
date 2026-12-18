@@ -53,6 +53,7 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	a.db = db
+	go a.AutoBackup()
 }
 
 func (a *App) shutdown(ctx context.Context) {

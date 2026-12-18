@@ -14,8 +14,16 @@ export function AddParticipant(arg1) {
   return window['go']['main']['App']['AddParticipant'](arg1);
 }
 
+export function AutoBackup() {
+  return window['go']['main']['App']['AutoBackup']();
+}
+
 export function CancelSendEmails() {
   return window['go']['main']['App']['CancelSendEmails']();
+}
+
+export function CreateBackup() {
+  return window['go']['main']['App']['CreateBackup']();
 }
 
 export function DeleteAllParticipants(arg1) {
@@ -82,6 +90,10 @@ export function LastOutput(arg1) {
   return window['go']['main']['App']['LastOutput'](arg1);
 }
 
+export function ListBackups() {
+  return window['go']['main']['App']['ListBackups']();
+}
+
 export function ListCategories(arg1) {
   return window['go']['main']['App']['ListCategories'](arg1);
 }
@@ -102,12 +114,20 @@ export function ListTemplates(arg1) {
   return window['go']['main']['App']['ListTemplates'](arg1);
 }
 
+export function OpenBackupFolder() {
+  return window['go']['main']['App']['OpenBackupFolder']();
+}
+
 export function OpenFile(arg1) {
   return window['go']['main']['App']['OpenFile'](arg1);
 }
 
 export function OpenFolder(arg1) {
   return window['go']['main']['App']['OpenFolder'](arg1);
+}
+
+export function PickBackup() {
+  return window['go']['main']['App']['PickBackup']();
 }
 
 export function PickExcelFile() {
@@ -148,6 +168,10 @@ export function Renumber(arg1) {
 
 export function ResetNumbers(arg1) {
   return window['go']['main']['App']['ResetNumbers'](arg1);
+}
+
+export function RestoreBackup(arg1) {
+  return window['go']['main']['App']['RestoreBackup'](arg1);
 }
 
 export function SaveEmailTemplate(arg1, arg2) {

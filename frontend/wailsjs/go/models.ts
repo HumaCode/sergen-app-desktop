@@ -19,6 +19,40 @@ export namespace importer {
 
 export namespace main {
 	
+	export class BackupInfo {
+	    app: string;
+	    version: number;
+	    createdAt: string;
+	    dataDir: string;
+	    computer: string;
+	    events: number;
+	    participants: number;
+	    templates: number;
+	    auto: boolean;
+	    path: string;
+	    size: number;
+	    names: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new BackupInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.app = source["app"];
+	        this.version = source["version"];
+	        this.createdAt = source["createdAt"];
+	        this.dataDir = source["dataDir"];
+	        this.computer = source["computer"];
+	        this.events = source["events"];
+	        this.participants = source["participants"];
+	        this.templates = source["templates"];
+	        this.auto = source["auto"];
+	        this.path = source["path"];
+	        this.size = source["size"];
+	        this.names = source["names"];
+	    }
+	}
 	export class DuplicateOptions {
 	    sourceId: number;
 	    name: string;
@@ -271,6 +305,20 @@ export namespace main {
 	        this.imported = source["imported"];
 	        this.skipped = source["skipped"];
 	        this.duplicates = source["duplicates"];
+	    }
+	}
+	export class RestoreResult {
+	    safetyBackup: string;
+	    smtpReset: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RestoreResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.safetyBackup = source["safetyBackup"];
+	        this.smtpReset = source["smtpReset"];
 	    }
 	}
 	export class SMTPSettings {

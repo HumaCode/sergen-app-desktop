@@ -678,3 +678,70 @@ func (s *Store) SetEmailStatus(id int64, status, sentAt, errMsg string) error {
 	_, err := s.db.Exec(`UPDATE participants SET email_status=?, email_sent_at=?, email_error=? WHERE id=?`, status, sentAt, errMsg, id)
 	return err
 }
+// ---------- Backup ----------
+
+// BackupTo menyalin database secara konsisten ke file baru (VACUUM INTO).
+func (s *Store) BackupTo(path string) error {
+	_, err := s.db.Exec(`VACUUM INTO ?`, path)
+	return err
+}
+
+// RebasePaths mengganti awalan folder data lama dengan yang baru pada path gambar & font
+// (dipakai setelah restore di komputer / user Windows lain).
+func (s *Store) RebasePaths(oldDir, newDir string) error {
+	if oldDir == "" || strings.EqualFold(oldDir, newDir) {
+		return nil
+	}
+	rows, err := s.db.Query(`SELECT id,image_path,fields FROM templates`)
+	if err != nil {
+		return err
+	}
+	type upd struct {
+		id          int64
+		img, fields string
+	}
+	var us []upd
+	oldJSON, _ := json.Marshal(oldDir)
+	newJSON, _ := json.Marshal(newDir)
+	oj, nj := strings.Trim(string(oldJSON), `"`), strings.Trim(string(newJSON), `"`)
+	for rows.Next() {
+		var u upd
+		if err := rows.Scan(&u.id, &u.img, &u.fields); err != nil {
+			rows.Close()
+			return err
+		}
+		if hasPrefixFold(u.img, oldDir) {
+			u.img = newDir + u.img[len(oldDir):]
+		}
+		u.fields = replaceFold(u.fields, oj, nj)
+		us = append(us, u)
+	}
+	rows.Close()
+	for _, u := range us {
+		if _, err := s.db.Exec(`UPDATE templates SET image_path=?, fields=? WHERE id=?`, u.img, u.fields, u.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func hasPrefixFold(s, prefix string) bool {
+	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
+}
+
+func replaceFold(s, old, nw string) string {
+	if old == "" {
+		return s
+	}
+	var b strings.Builder
+	lo, lold := strings.ToLower(s), strings.ToLower(old)
+	for {
+		i := strings.Index(lo, lold)
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		b.WriteString(s[:i] + nw)
+		s, lo = s[i+len(old):], lo[i+len(old):]
+	}
+}
