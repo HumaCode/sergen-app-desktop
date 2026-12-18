@@ -2,6 +2,7 @@
 package store
 
 import (
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -35,6 +36,7 @@ type Participant struct {
 	Name         string            `json:"name"`
 	Email        string            `json:"email"`
 	Number       string            `json:"number"`
+	VerifyCode   string            `json:"verifyCode"` // kode verifikasi unik, mis. K7QX-M2PA
 	Extra        map[string]string `json:"extra"`
 }
 
@@ -49,6 +51,9 @@ type Field struct {
 	Color    string  `json:"color"`    // #RRGGBB
 	Align    string  `json:"align"`    // left | center | right
 	MaxWidth float64 `json:"maxWidth"` // 0 = tanpa batas; jika lebih, font mengecil otomatis
+	// Type "qr": Text = isi QR, FontSize = sisi QR (px), X/Y = titik tengah, Color = warna kotak.
+	Type string `json:"type"`
+	Bg   string `json:"bg"` // latar QR: "" = putih, "none" = transparan
 }
 
 type Template struct {
@@ -108,6 +113,7 @@ CREATE TABLE IF NOT EXISTS templates(
 	for _, q := range []string{
 		`ALTER TABLE events ADD COLUMN last_output TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE participants ADD COLUMN file_base TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE participants ADD COLUMN verify_code TEXT NOT NULL DEFAULT ''`,
 	} {
 		if _, err := s.db.Exec(q); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			return err
@@ -260,7 +266,7 @@ func (s *Store) DeleteCategory(id int64) error {
 
 // ListParticipants: categoryID 0 = semua kategori.
 func (s *Store) ListParticipants(eventID, categoryID int64) ([]Participant, error) {
-	q := `SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.extra
+	q := `SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.verify_code,p.extra
 		FROM participants p JOIN categories c ON c.id=p.category_id WHERE p.event_id=?`
 	args := []any{eventID}
 	if categoryID != 0 {
@@ -277,7 +283,7 @@ func (s *Store) ListParticipants(eventID, categoryID int64) ([]Participant, erro
 	for rows.Next() {
 		var p Participant
 		var extra string
-		if err := rows.Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &extra); err != nil {
+		if err := rows.Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &p.VerifyCode, &extra); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(extra), &p.Extra)
@@ -292,9 +298,9 @@ func (s *Store) ListParticipants(eventID, categoryID int64) ([]Participant, erro
 func (s *Store) GetParticipant(id int64) (Participant, error) {
 	var p Participant
 	var extra string
-	err := s.db.QueryRow(`SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.extra
+	err := s.db.QueryRow(`SELECT p.id,p.event_id,p.category_id,c.name,p.name,p.email,p.number,p.verify_code,p.extra
 		FROM participants p JOIN categories c ON c.id=p.category_id WHERE p.id=?`, id).
-		Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &extra)
+		Scan(&p.ID, &p.EventID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Email, &p.Number, &p.VerifyCode, &extra)
 	_ = json.Unmarshal([]byte(extra), &p.Extra)
 	if p.Extra == nil {
 		p.Extra = map[string]string{}
@@ -355,12 +361,25 @@ func (s *Store) AssignNumbers(eventID int64, ps []Participant, format func(seq i
 	}
 	seq := ev.NextSeq
 	for i := range ps {
-		if ps[i].Number != "" {
+		changed := false
+		if ps[i].Number == "" {
+			ps[i].Number = format(seq)
+			seq++
+			changed = true
+		}
+		if ps[i].VerifyCode == "" {
+			code, err := s.uniqueCode(tx)
+			if err != nil {
+				tx.Rollback()
+				return err
+			}
+			ps[i].VerifyCode = code
+			changed = true
+		}
+		if !changed {
 			continue
 		}
-		ps[i].Number = format(seq)
-		seq++
-		if _, err := tx.Exec(`UPDATE participants SET number=? WHERE id=?`, ps[i].Number, ps[i].ID); err != nil {
+		if _, err := tx.Exec(`UPDATE participants SET number=?, verify_code=? WHERE id=?`, ps[i].Number, ps[i].VerifyCode, ps[i].ID); err != nil {
 			tx.Rollback()
 			return err
 		}
@@ -457,4 +476,76 @@ func (s *Store) SaveTemplate(t Template) (Template, error) {
 func (s *Store) DeleteTemplate(id int64) error {
 	_, err := s.db.Exec(`DELETE FROM templates WHERE id=?`, id)
 	return err
+}
+
+// ---------- Kode verifikasi ----------
+
+// Huruf/angka yang tidak mudah tertukar saat diketik (tanpa 0/O, 1/I/L).
+const codeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+// NewVerifyCode membuat kode acak berformat XXXX-XXXX (~40 bit).
+func NewVerifyCode() string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	out := make([]byte, 0, 9)
+	for i, x := range b {
+		if i == 4 {
+			out = append(out, '-')
+		}
+		out = append(out, codeAlphabet[int(x)%len(codeAlphabet)])
+	}
+	return string(out)
+}
+
+func (s *Store) uniqueCode(tx *sql.Tx) (string, error) {
+	for i := 0; i < 20; i++ {
+		c := NewVerifyCode()
+		var n int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM participants WHERE verify_code=?`, c).Scan(&n); err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return c, nil
+		}
+	}
+	return "", fmt.Errorf("gagal membuat kode verifikasi unik")
+}
+
+// NormalizeCode: "k7qx m2pa" / "K7QXM2PA" -> "K7QX-M2PA".
+func NormalizeCode(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(s) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	k := b.String()
+	if len(k) == 8 {
+		return k[:4] + "-" + k[4:]
+	}
+	return k
+}
+
+// FindForVerify mencari peserta dari semua event berdasarkan kode verifikasi
+// atau nomor sertifikat persis.
+func (s *Store) FindForVerify(input string) (*Participant, error) {
+	input = strings.TrimSpace(input)
+	if input == "" {
+		return nil, nil
+	}
+	var id int64
+	err := s.db.QueryRow(`SELECT id FROM participants WHERE verify_code=? AND verify_code<>''`, NormalizeCode(input)).Scan(&id)
+	if err == sql.ErrNoRows {
+		err = s.db.QueryRow(`SELECT id FROM participants WHERE lower(number)=lower(?) AND number<>''`, input).Scan(&id)
+	}
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.GetParticipant(id)
+	return &p, err
 }

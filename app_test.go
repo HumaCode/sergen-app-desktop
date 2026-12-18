@@ -5,6 +5,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
@@ -69,7 +70,8 @@ func TestImportAndGenerate(t *testing.T) {
 	render.SavePNG(bg, bgPath)
 	_, err = a.SaveTemplate(store.Template{EventID: ev.ID, Name: "umum", ImagePath: bgPath, Width: 2000, Height: 1414,
 		Fields: []store.Field{{Text: "{{nama}}", X: 1000, Y: 700, FontSize: 100, Align: "center", MaxWidth: 1400},
-			{Text: "{{nomor}} - {{asal_instansi}}", X: 1000, Y: 400, FontSize: 40, Align: "center"}}})
+			{Text: "{{nomor}} - {{asal_instansi}}", X: 1000, Y: 400, FontSize: 40, Align: "center"},
+			{Type: "qr", Text: "SERTIFIKAT SAH\n{{nama}}\nKode verifikasi: {{kode_verifikasi}}", X: 1750, Y: 1150, FontSize: 300, Color: "#111111"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +102,26 @@ func TestImportAndGenerate(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(g.OutputDir, "pdf", "Peserta Ke-1 - 001-SEMNAS-XII-2026.pdf")); err != nil {
 		t.Fatalf("format nama file salah: %v (contoh: %s)", err, filepath.Base(pdfs[0]))
 	}
+	// kode verifikasi: unik untuk semua peserta & bisa diverifikasi
+	codes := map[string]bool{}
+	for _, p := range ps {
+		if len(p.VerifyCode) != 9 || codes[p.VerifyCode] {
+			t.Fatalf("kode verifikasi tidak valid/duplikat: %q", p.VerifyCode)
+		}
+		codes[p.VerifyCode] = true
+	}
+	code := ps[5].VerifyCode
+	qrText := "SERTIFIKAT SAH\nNama: x\nKode verifikasi: " + code
+	for _, in := range []string{code, strings.ToLower(strings.ReplaceAll(code, "-", "")), qrText, ps[5].Number} {
+		v, err := a.Verify(in)
+		if err != nil || !v.Found || v.Participant.ID != ps[5].ID || v.Event.ID != ev.ID {
+			t.Fatalf("verifikasi %q gagal: %+v %v", in, v.Participant.Name, err)
+		}
+	}
+	if v, _ := a.Verify("ZZZZ-ZZZZ"); v.Found {
+		t.Fatal("kode palsu dianggap sah")
+	}
+
 	// edit nama lalu generate ulang 1 orang di folder generate terakhir
 	if a.LastOutput(ev.ID) != g.OutputDir {
 		t.Fatalf("last output %q", a.LastOutput(ev.ID))

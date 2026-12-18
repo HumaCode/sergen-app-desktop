@@ -86,6 +86,28 @@ func (a *App) PreviewNumber(e store.Event) string {
 
 func (a *App) ResetNumbers(eventID int64) error { return a.db.ResetNumbers(eventID) }
 
+// Renumber menulis ulang semua nomor sertifikat event dengan format saat ini,
+// urut dari 1 sesuai urutan peserta. Kode verifikasi tetap sama.
+func (a *App) Renumber(eventID int64) (int, error) {
+	ev, err := a.db.GetEvent(eventID)
+	if err != nil {
+		return 0, err
+	}
+	if err := a.db.ResetNumbers(eventID); err != nil {
+		return 0, err
+	}
+	ps, err := a.db.ListParticipants(eventID, 0)
+	if err != nil {
+		return 0, err
+	}
+	ev.NextSeq = 1
+	now := time.Now()
+	err = a.db.AssignNumbers(eventID, ps, func(seq int) string {
+		return render.FormatNumber(ev.NumberFormat, ev, seq, now)
+	})
+	return len(ps), err
+}
+
 type EventStats struct {
 	Participants int `json:"participants"`
 	Categories   int `json:"categories"`
@@ -316,7 +338,7 @@ func (a *App) ImageDataURL(path string) (string, error) {
 
 // Variables: daftar variabel yang bisa dipakai di template untuk event ini.
 func (a *App) Variables(eventID int64) []string {
-	vars := []string{"nama", "nomor", "kategori", "email", "event", "kode_event", "tanggal", "lokasi"}
+	vars := []string{"nama", "nomor", "kode_verifikasi", "kategori", "email", "event", "kode_event", "tanggal", "lokasi"}
 	extra, _ := a.db.ExtraKeys(eventID)
 	sort.Strings(extra)
 	seen := map[string]bool{}
@@ -431,6 +453,9 @@ func (a *App) Preview(t store.Template, participantID int64) (string, error) {
 	}
 	if p.Number == "" {
 		p.Number = render.FormatNumber(ev.NumberFormat, ev, ev.NextSeq, time.Now())
+	}
+	if p.VerifyCode == "" {
+		p.VerifyCode = "CONT-OH23" // contoh; kode asli dibuat saat generate
 	}
 	img, err := render.Render(t, render.Vars(ev, p))
 	if err != nil {
@@ -890,4 +915,40 @@ func zipDir(dir, dst string) error {
 		err = cerr
 	}
 	return err
+}
+
+// ================= Verifikasi =================
+
+type VerifyResult struct {
+	Found       bool              `json:"found"`
+	Participant store.Participant `json:"participant"`
+	Event       store.Event       `json:"event"`
+	Image       string            `json:"image"` // render sertifikat (data URL), kosong jika desain tidak ada
+}
+
+// Verify memeriksa kode verifikasi (atau nomor sertifikat) dari QR / ketikan.
+// Juga menerima seluruh isi QR mode teks: kode diambil dari baris "Kode verifikasi".
+func (a *App) Verify(input string) (VerifyResult, error) {
+	var res VerifyResult
+	input = extractCode(input)
+	p, err := a.db.FindForVerify(input)
+	if err != nil || p == nil {
+		return res, err
+	}
+	ev, err := a.db.GetEvent(p.EventID)
+	if err != nil {
+		return res, err
+	}
+	res.Found, res.Participant, res.Event = true, *p, ev
+	res.Image, _ = a.PreviewParticipant(p.ID)
+	return res, nil
+}
+
+var codeInText = regexp.MustCompile(`(?i)(?:kode(?:\s+verifikasi)?|kode=|code=)\s*[:=]?\s*([A-Z0-9]{4}-?[A-Z0-9]{4})`)
+
+func extractCode(s string) string {
+	if m := codeInText.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return strings.TrimSpace(s)
 }

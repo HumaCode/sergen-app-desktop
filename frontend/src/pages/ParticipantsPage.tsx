@@ -253,7 +253,10 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
                       <td><span className="pill" style={{ ["--c" as any]: catColor(p.categoryId) }}>{p.categoryName}</span></td>
                       <td className="muted">{p.email}</td>
                       {extraCols.map((k) => <td key={k} className="muted">{p.extra?.[k]}</td>)}
-                      <td className="mono">{p.number || <span className="muted soft">otomatis</span>}</td>
+                      <td className="mono">
+                        {p.number || <span className="muted soft">otomatis</span>}
+                        {p.verifyCode && <small className="vcode" title="Kode verifikasi">{p.verifyCode}</small>}
+                      </td>
                       <td>
                         <div className="row-actions">
                           <button className="icon" onClick={() => startEdit(p)} title="Edit"><Pencil size={14} /></button>

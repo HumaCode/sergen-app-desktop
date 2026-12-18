@@ -17,6 +17,17 @@ func TestFormatNumber(t *testing.T) {
 	if got != "007/SEMNAS/XII/2026" {
 		t.Fatalf("got %q", got)
 	}
+	// kode event kosong: pemisah ikut hilang
+	now := time.Date(2026, 12, 11, 0, 0, 0, 0, time.Local)
+	for f, want := range map[string]string{
+		"{code}-{year}-{seq:4}":               "2026-0010",
+		"{seq:3}/{code}/{roman_month}/{year}": "010/XII/2026",
+		"{seq:3}/{code}":                      "010",
+	} {
+		if got := FormatNumber(f, store.Event{}, 10, now); got != want {
+			t.Errorf("%s: got %q want %q", f, got, want)
+		}
+	}
 }
 
 func TestRenderAndPDF(t *testing.T) {

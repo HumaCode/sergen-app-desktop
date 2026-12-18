@@ -118,6 +118,10 @@ export function RenameCategory(arg1, arg2) {
   return window['go']['main']['App']['RenameCategory'](arg1, arg2);
 }
 
+export function Renumber(arg1) {
+  return window['go']['main']['App']['Renumber'](arg1);
+}
+
 export function ResetNumbers(arg1) {
   return window['go']['main']['App']['ResetNumbers'](arg1);
 }
@@ -148,4 +152,8 @@ export function UploadTemplateFromPath(arg1, arg2, arg3) {
 
 export function Variables(arg1) {
   return window['go']['main']['App']['Variables'](arg1);
+}
+
+export function Verify(arg1) {
+  return window['go']['main']['App']['Verify'](arg1);
 }

@@ -104,6 +104,7 @@ func Vars(ev store.Event, p store.Participant) map[string]string {
 	v["kode_event"] = ev.Code
 	v["tanggal"] = ev.Date
 	v["lokasi"] = ev.Location
+	v["kode_verifikasi"] = p.VerifyCode
 	return v
 }
 
@@ -119,12 +120,22 @@ func Fill(text string, vars map[string]string) string {
 
 // ---------- nomor sertifikat ----------
 
-var seqRe = regexp.MustCompile(`\{seq(?::(\d+))?\}`)
+var (
+	seqRe    = regexp.MustCompile(`\{seq(?::(\d+))?\}`)
+	codeLead = regexp.MustCompile(`^\{code\}[-/_. ]?`)
+	codeAny  = regexp.MustCompile(`[-/_. ]?\{code\}`)
+)
 
 var romans = []string{"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"}
 
 // FormatNumber: {seq} / {seq:3} -> 001, {code}, {year}, {month}, {roman_month}.
 func FormatNumber(format string, ev store.Event, seq int, now time.Time) string {
+	// kode event kosong: buang {code} beserta satu pemisah di sebelahnya
+	// supaya tidak jadi "-2026-0010" atau "001//XII/2026"
+	if strings.TrimSpace(ev.Code) == "" {
+		format = codeLead.ReplaceAllString(format, "")
+		format = codeAny.ReplaceAllString(format, "")
+	}
 	s := seqRe.ReplaceAllStringFunc(format, func(m string) string {
 		w := 0
 		if sub := seqRe.FindStringSubmatch(m); sub[1] != "" {
@@ -163,6 +174,12 @@ func Render(t store.Template, vars map[string]string) (image.Image, error) {
 	}
 	dc := gg.NewContextForImage(bg)
 	for _, f := range t.Fields {
+		if f.Type == "qr" {
+			if err := drawQR(dc, f, Fill(f.Text, vars)); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		text := strings.TrimSpace(Fill(f.Text, vars))
 		if text == "" {
 			continue

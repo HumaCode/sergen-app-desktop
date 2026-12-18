@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { QrCode } from "lucide-react";
+import QRProps, { QR_PRESETS } from "../components/QRProps";
 import { AlignCenter, AlignLeft, AlignRight, ArrowRight, Eye, ImagePlus, LayoutTemplate, Move, Plus, Save, Trash2, Type, Upload, X } from "lucide-react";
 import { api, Category, cssFontFamily, Event, Field, FontInfo, Participant, Template, useFileDrop } from "../api";
 import type { Ctx } from "../App";
@@ -97,7 +99,19 @@ export default function TemplatesPage({ event, notify, fail, changed, go }: Prop
     const f: Field = {
       id: "f" + Date.now().toString(36), text,
       x: cur.width / 2, y: cur.height * 0.62, fontSize: Math.round(cur.height * 0.03),
-      font: base?.font ?? "", color: base?.color ?? "#222222", align: "center", maxWidth: 0,
+      font: base?.font ?? "", color: base?.color ?? "#222222", align: "center", maxWidth: 0, type: "", bg: "",
+    };
+    update({ ...cur, fields: [...cur.fields, f] });
+    setSel(f.id);
+  };
+
+  const addQR = () => {
+    if (!cur) return;
+    const size = Math.round(Math.min(cur.width, cur.height) * 0.13);
+    const f: Field = {
+      id: "qr" + Date.now().toString(36), text: QR_PRESETS[0].text, type: "qr", bg: "",
+      x: cur.width - size * 0.9, y: cur.height - size * 0.9, fontSize: size,
+      font: "", color: "#1b1f45", align: "center", maxWidth: 0,
     };
     update({ ...cur, fields: [...cur.fields, f] });
     setSel(f.id);
@@ -199,15 +213,20 @@ export default function TemplatesPage({ event, notify, fail, changed, go }: Prop
             <div className="sep" />
             <div className="row tight between">
               <h3>Teks</h3>
-              <button className="small" onClick={() => addField()}><Plus size={14} /> Tambah teks</button>
+              <div className="row tight">
+                <button className="small" onClick={() => addField()}><Plus size={14} /> Teks</button>
+                <button className="small" onClick={addQR} title="Tambah QR code verifikasi"><QrCode size={14} /> QR</button>
+              </div>
             </div>
             <div className="field-list">
               {cur.fields.map((f) => (
-                <button key={f.id} className={"chip" + (f.id === sel ? " active" : "")} onClick={() => setSel(f.id)}><Type size={12} /> {f.text || "(kosong)"}</button>
+                <button key={f.id} className={"chip" + (f.id === sel ? " active" : "")} onClick={() => setSel(f.id)}>{f.type === "qr" ? <><QrCode size={12} /> QR code</> : <><Type size={12} /> {f.text || "(kosong)"}</>}</button>
               ))}
             </div>
 
-            {field ? (
+            {field && field.type === "qr" ? (
+              <QRProps field={field} vars={vars} setField={setField} onRemove={removeField} />
+            ) : field ? (
               <div className="field-props">
                 <label>Isi teks
                   <textarea rows={2} value={field.text} onChange={(e) => setField({ text: e.target.value })} />
@@ -359,6 +378,19 @@ function Stage(p: {
         {guide.h && <div className="guide h" />}
         {p.tpl.fields.map((f) => {
           const size = f.fontSize * scale;
+          if (f.type === "qr") {
+            return (
+              <div key={f.id} className={"txt qr-box" + (f.id === p.sel ? " sel" : "") + (f.bg === "none" ? " clear" : "")}
+                style={{ left: f.x * scale, top: f.y * scale, width: size, height: size, color: f.color, transform: "translate(-50%, -50%)" }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  p.setSel(f.id);
+                  drag.current = { id: f.id, sx: e.clientX, sy: e.clientY, fx: f.x, fy: f.y };
+                }}>
+                <QrCode size={size * 0.86} strokeWidth={1.6} />
+              </div>
+            );
+          }
           const tx = f.align === "left" ? "0" : f.align === "right" ? "-100%" : "-50%";
           const sample = f.text.replace(/\{\{\s*nama\s*\}\}/gi, "Nama Peserta").replace(/\{\{\s*nomor\s*\}\}/gi, "001/XXX/2026");
           const boxLeft = f.align === "left" ? f.x : f.align === "right" ? f.x - f.maxWidth : f.x - f.maxWidth / 2;

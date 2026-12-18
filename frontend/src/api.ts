@@ -39,11 +39,12 @@ export type Event = {
 export type Category = { id: number; eventId: number; name: string; count: number };
 export type Participant = {
   id: number; eventId: number; categoryId: number; categoryName: string;
-  name: string; email: string; number: string; extra: Record<string, string>;
+  name: string; email: string; number: string; verifyCode: string; extra: Record<string, string>;
 };
 export type Field = {
   id: string; text: string; x: number; y: number; fontSize: number; font: string;
   color: string; align: "left" | "center" | "right"; maxWidth: number;
+  type?: "" | "qr"; bg?: "" | "none";
 };
 export type Template = {
   id: number; eventId: number; categoryId: number; name: string; imagePath: string;
@@ -62,6 +63,7 @@ export const api = {
   deleteEvent: (id: number): Promise<void> => G.DeleteEvent(id),
   previewNumber: (e: Event): Promise<string> => G.PreviewNumber(e),
   resetNumbers: (id: number): Promise<void> => G.ResetNumbers(id),
+  renumber: (id: number): Promise<number> => G.Renumber(id),
 
   listCategories: (eventId: number): Promise<Category[]> => G.ListCategories(eventId),
   addCategory: (eventId: number, name: string): Promise<number> => G.AddCategory(eventId, name),
@@ -102,6 +104,7 @@ export const api = {
   }): Promise<GenerateResult> => G.Generate(o),
   openFolder: (p: string): Promise<void> => G.OpenFolder(p),
   showFile: (p: string): Promise<void> => G.ShowFile(p),
+  verify: (input: string): Promise<{ found: boolean; participant: Participant; event: Event; image: string }> => G.Verify(input),
   lastOutput: (eventId: number): Promise<string> => G.LastOutput(eventId),
   previewParticipant: (id: number): Promise<string> => G.PreviewParticipant(id),
   generateOne: (o: { participantId: number; png: boolean; pdf: boolean; replaceLast: boolean; outputDir: string }):

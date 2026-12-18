@@ -58,18 +58,39 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
   const save = async () => {
     try {
       const isNew = !form.id;
+      const old = events.find((e) => e.id === form.id);
+      const formatChanged = !!old && (old.numberFormat !== form.numberFormat || old.code !== form.code);
       const saved = await api.saveEvent(form);
+      let msg = isNew ? `Event "${saved.name}" dibuat 🎉` : "Perubahan disimpan";
+      if (formatChanged && (stats?.numbered ?? 0) > 0 &&
+        confirm(`${stats!.numbered} peserta sudah punya nomor dengan format lama.\n\n` +
+          `Perbarui SEMUA nomor ke format baru (urut mulai dari 1)?\n` +
+          `Kode verifikasi tidak berubah. Setelah itu, generate ulang sertifikatnya.`)) {
+        const n = await api.renumber(saved.id);
+        msg = `${n} nomor sertifikat diperbarui. Silakan generate ulang.`;
+      }
       await reload();
       onSelect(saved.id);
       setDirty(false);
       changed();
-      notify(isNew ? `Event "${saved.name}" dibuat 🎉` : "Perubahan disimpan");
+      notify(msg);
     } catch (e) { fail(e); }
   };
 
   const del = async () => {
     if (!form.id || !confirm(`Hapus event "${form.name}" beserta semua peserta & desainnya?`)) return;
     try { await api.deleteEvent(form.id); onSelect(0); await reload(); notify("Event dihapus"); } catch (e) { fail(e); }
+  };
+
+  const renumberAll = async () => {
+    if (!form.id || !confirm(`Tulis ulang semua nomor sertifikat dengan format "${form.numberFormat}"?\n` +
+      `Contoh: ${sample}\n\nUrutan mulai dari 1, kode verifikasi tidak berubah. Setelah itu generate ulang sertifikatnya.`)) return;
+    try {
+      const n = await api.renumber(form.id);
+      await reload();
+      changed();
+      notify(`${n} nomor sertifikat diperbarui. Silakan generate ulang.`);
+    } catch (e) { fail(e); }
   };
 
   const reset = async () => {
@@ -173,6 +194,17 @@ export default function EventsPage({ events, stats, selectedId, onSelect, reload
               <b key={sample} className="pop">{sample || "—"}</b>
             </div>
             {codeMissing && <div className="warn-line">⚠ Format memakai <code>{"{code}"}</code> tapi kode event masih kosong.</div>}
+            {!isNew && (stats?.numbered ?? 0) > 0 && (
+              <div className="renum-box">
+                <span>
+                  <b>{stats!.numbered} peserta</b> sudah punya nomor. Perubahan format hanya berlaku untuk peserta baru,
+                  kecuali Anda menerapkannya ke semua.
+                </span>
+                <button className="small" disabled={dirty} title={dirty ? "Simpan dulu perubahan" : ""} onClick={renumberAll}>
+                  <RotateCcw size={13} /> Terapkan ke semua
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="actions">

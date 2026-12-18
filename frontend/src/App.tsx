@@ -6,8 +6,10 @@ import ParticipantsPage from "./pages/ParticipantsPage";
 import TemplatesPage from "./pages/TemplatesPage";
 import GeneratePage from "./pages/GeneratePage";
 import Splash from "./components/Splash";
+import VerifyPage from "./pages/VerifyPage";
+import { ShieldCheck } from "lucide-react";
 
-export type Page = "events" | "participants" | "templates" | "generate";
+export type Page = "events" | "participants" | "templates" | "generate" | "verify";
 
 const NAV = [
   { id: "events" as Page, label: "Event", desc: "Info & penomoran", icon: CalendarDays },
@@ -57,7 +59,7 @@ export default function App() {
   const event = events.find((e) => e.id === eventId);
   const ctx: Ctx = { notify, fail, changed: refreshStats, go: setPage };
 
-  const done: Record<Page, boolean> = {
+  const done: Record<string, boolean> = {
     events: !!event,
     participants: (stats?.participants ?? 0) > 0,
     templates: (stats?.templates ?? 0) > 0,
@@ -112,6 +114,11 @@ export default function App() {
           })}
         </nav>
 
+        <button className={"verify-nav" + (page === "verify" ? " active" : "")} onClick={() => setPage("verify")}>
+          <ShieldCheck size={18} />
+          <span className="nav-text"><b>Verifikasi</b><small>Cek keaslian sertifikat</small></span>
+        </button>
+
         <div className="side-foot">Data tersimpan lokal di komputer ini</div>
       </aside>
 
@@ -123,6 +130,7 @@ export default function App() {
           {page === "participants" && event && <ParticipantsPage {...ctx} event={event} />}
           {page === "templates" && event && <TemplatesPage {...ctx} event={event} />}
           {page === "generate" && event && <GeneratePage {...ctx} event={event} />}
+          {page === "verify" && <VerifyPage {...ctx} />}
         </div>
       </main>
 

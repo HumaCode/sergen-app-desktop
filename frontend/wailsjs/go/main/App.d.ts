@@ -62,6 +62,8 @@ export function ReadExcel(arg1:string):Promise<importer.Sheet>;
 
 export function RenameCategory(arg1:number,arg2:string):Promise<void>;
 
+export function Renumber(arg1:number):Promise<number>;
+
 export function ResetNumbers(arg1:number):Promise<void>;
 
 export function SaveEvent(arg1:store.Event):Promise<store.Event>;
@@ -77,3 +79,5 @@ export function UploadTemplate(arg1:number,arg2:number):Promise<store.Template>;
 export function UploadTemplateFromPath(arg1:number,arg2:number,arg3:string):Promise<store.Template>;
 
 export function Variables(arg1:number):Promise<Array<string>>;
+
+export function Verify(arg1:string):Promise<main.VerifyResult>;
