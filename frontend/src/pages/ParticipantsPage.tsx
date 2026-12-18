@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload, UserPlus, Users, X } from "lucide-react";
+import { ArrowRight, Check, FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload, UserPlus, Users, X } from "lucide-react";
 import { api, Category, Event, Participant, Sheet, useFileDrop } from "../api";
 import type { Ctx } from "../App";
 
@@ -29,6 +29,32 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
   const [adding, setAdding] = useState({ name: "", email: "", categoryId: 0 });
   const [showAdd, setShowAdd] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [editing, setEditing] = useState<Participant | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [flash, setFlash] = useState(0);
+
+  const startEdit = (p: Participant) => {
+    if (editing && editing.id !== p.id && !confirm("Batalkan perubahan pada baris yang sedang diedit?")) return;
+    setEditing({ ...p, extra: { ...(p.extra || {}) } });
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    if (!editing.name.trim()) { notify("Nama tidak boleh kosong", true); return; }
+    setSaving(true);
+    try {
+      const saved = await api.updateParticipant(editing);
+      const movedOut = catFilter !== 0 && saved.categoryId !== catFilter;
+      setList((l) => movedOut ? l.filter((x) => x.id !== saved.id) : l.map((x) => (x.id === saved.id ? saved : x)));
+      setEditing(null);
+      setFlash(saved.id);
+      setTimeout(() => setFlash(0), 1200);
+      api.listCategories(event.id).then(setCats);
+      changed();
+      notify(movedOut ? `${saved.name} dipindah ke ${saved.categoryName}` : "Perubahan disimpan");
+    } catch (e) { fail(e); }
+    setSaving(false);
+  };
 
   const reload = useCallback(async () => {
     try {
@@ -168,6 +194,7 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
               <input placeholder={`Cari di ${list.length} peserta…`} value={q} onChange={(e) => setQ(e.target.value)} />
               {q && <button className="icon" onClick={() => setQ("")}><X size={14} /></button>}
             </div>
+            {list.length > 0 && <span className="table-tip"><Pencil size={12} /> klik dua kali baris untuk edit</span>}
           </div>
           {showAdd && (
             <div className="add-row slide-down">
@@ -194,12 +221,18 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
                   <tr>
                     <th style={{ width: 44 }}>#</th><th>Nama</th><th>Kategori</th><th>Email</th>
                     {extraCols.map((k) => <th key={k}>{k.replace(/_/g, " ")}</th>)}
-                    <th>No. Sertifikat</th><th style={{ width: 44 }} />
+                    <th>No. Sertifikat</th><th style={{ width: 80 }} />
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((p, i) => (
-                    <tr key={p.id} style={{ animationDelay: `${Math.min(i, 20) * 15}ms` }}>
+                  {shown.map((p, i) => editing?.id === p.id ? (
+                    <EditRow key={p.id} index={i} draft={editing} cats={cats} extraCols={extraCols} saving={saving}
+                      numberTaken={!!editing.number.trim() && list.some((x) => x.id !== p.id && x.number === editing.number.trim())}
+                      onChange={setEditing} onSave={saveEdit} onCancel={() => setEditing(null)} />
+                  ) : (
+                    <tr key={p.id} className={"view-row" + (flash === p.id ? " flash" : "")}
+                      style={{ animationDelay: `${Math.min(i, 20) * 15}ms` }}
+                      onDoubleClick={() => startEdit(p)} title="Klik dua kali untuk mengedit">
                       <td className="muted">{i + 1}</td>
                       <td>
                         <div className="person">
@@ -211,7 +244,12 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
                       <td className="muted">{p.email}</td>
                       {extraCols.map((k) => <td key={k} className="muted">{p.extra?.[k]}</td>)}
                       <td className="mono">{p.number || <span className="muted soft">otomatis</span>}</td>
-                      <td><button className="icon row-del" onClick={() => del(p)} title="Hapus"><Trash2 size={14} /></button></td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="icon" onClick={() => startEdit(p)} title="Edit"><Pencil size={14} /></button>
+                          <button className="icon del" onClick={() => del(p)} title="Hapus"><Trash2 size={14} /></button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -303,5 +341,46 @@ function ColSel(p: { label: string; headers: string[]; value: number; none?: boo
         {p.headers.map((h, i) => <option key={i} value={i}>{h}</option>)}
       </select>
     </label>
+  );
+}
+
+// Baris tabel dalam mode edit: Enter = simpan, Esc = batal.
+function EditRow(p: {
+  index: number; draft: Participant; cats: Category[]; extraCols: string[]; saving: boolean; numberTaken: boolean;
+  onChange: (d: Participant) => void; onSave: () => void; onCancel: () => void;
+}) {
+  const d = p.draft;
+  const set = (patch: Partial<Participant>) => p.onChange({ ...d, ...patch });
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") { e.preventDefault(); p.onSave(); }
+    if (e.key === "Escape") { e.preventDefault(); p.onCancel(); }
+  };
+  return (
+    <tr className="edit-row" onKeyDown={key}>
+      <td className="muted">{p.index + 1}</td>
+      <td><input autoFocus className={!d.name.trim() ? "invalid" : ""} value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nama lengkap" onFocus={(e) => e.target.select()} /></td>
+      <td>
+        <select value={d.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
+          {p.cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </td>
+      <td><input value={d.email} onChange={(e) => set({ email: e.target.value })} placeholder="email@contoh.com" /></td>
+      {p.extraCols.map((k) => (
+        <td key={k}><input value={d.extra?.[k] ?? ""} onChange={(e) => set({ extra: { ...d.extra, [k]: e.target.value } })} /></td>
+      ))}
+      <td>
+        <input className={"mono" + (p.numberTaken ? " invalid" : "")} value={d.number} onChange={(e) => set({ number: e.target.value })}
+          placeholder="otomatis" title={p.numberTaken ? "Nomor ini sudah dipakai peserta lain" : "Kosongkan agar dibuat otomatis"} />
+        {p.numberTaken && <small className="field-warn">nomor sudah dipakai</small>}
+      </td>
+      <td>
+        <div className="row-actions show">
+          <button className="icon ok" onClick={p.onSave} disabled={p.saving} title="Simpan (Enter)">
+            {p.saving ? <span className="spinner dark" /> : <Check size={16} />}
+          </button>
+          <button className="icon" onClick={p.onCancel} title="Batal (Esc)"><X size={16} /></button>
+        </div>
+      </td>
+    </tr>
   );
 }

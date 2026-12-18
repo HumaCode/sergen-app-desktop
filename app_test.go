@@ -103,6 +103,39 @@ func TestImportAndGenerate(t *testing.T) {
 	t.Logf("100 sertifikat dalam %.2fs, contoh nomor %s, contoh file %s", g.Seconds, ps[0].Number, filepath.Base(pdfs[0]))
 }
 
+func TestUpdateParticipant(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	a := &App{db: db}
+	ev, _ := a.SaveEvent(store.Event{Name: "E"})
+	cats, _ := a.ListCategories(ev.ID)
+	pemb, _ := a.AddCategory(ev.ID, "Pembicara")
+	a.AddParticipant(store.Participant{EventID: ev.ID, CategoryID: cats[0].ID, Name: "Budi Santos",
+		Extra: map[string]string{"nama_lengkap": "Budi Santos", "asal_instansi": "UGM"}})
+	ps, _ := a.ListParticipants(ev.ID, 0)
+
+	p := ps[0]
+	p.Name = "  Budi Santoso, M.Kom. "
+	p.CategoryID = pemb
+	p.Number = "007/X"
+	p.Extra["asal_instansi"] = "UI"
+	got, err := a.UpdateParticipant(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "Budi Santoso, M.Kom." || got.CategoryName != "Pembicara" || got.Number != "007/X" ||
+		got.Extra["asal_instansi"] != "UI" || got.Extra["nama_lengkap"] != got.Name {
+		t.Fatalf("hasil update salah: %+v", got)
+	}
+	p.Name = " "
+	if _, err := a.UpdateParticipant(p); err == nil {
+		t.Fatal("nama kosong seharusnya ditolak")
+	}
+}
+
 func contains(s []string, v string) bool {
 	for _, x := range s {
 		if x == v {

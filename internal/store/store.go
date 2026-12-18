@@ -279,8 +279,12 @@ func (s *Store) InsertParticipants(ps []Participant) error {
 }
 
 func (s *Store) UpdateParticipant(p Participant) error {
-	_, err := s.db.Exec(`UPDATE participants SET name=?,email=?,category_id=?,number=? WHERE id=?`,
-		p.Name, p.Email, p.CategoryID, p.Number, p.ID)
+	if p.Extra == nil {
+		p.Extra = map[string]string{}
+	}
+	extra, _ := json.Marshal(p.Extra)
+	_, err := s.db.Exec(`UPDATE participants SET name=?,email=?,category_id=?,number=?,extra=? WHERE id=?`,
+		p.Name, p.Email, p.CategoryID, p.Number, string(extra), p.ID)
 	return err
 }
 

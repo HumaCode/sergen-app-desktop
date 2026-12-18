@@ -70,7 +70,7 @@ export const api = {
 
   listParticipants: (eventId: number, categoryId = 0): Promise<Participant[]> => G.ListParticipants(eventId, categoryId),
   addParticipant: (p: Partial<Participant>): Promise<void> => G.AddParticipant(p),
-  updateParticipant: (p: Participant): Promise<void> => G.UpdateParticipant(p),
+  updateParticipant: (p: Participant): Promise<Participant> => G.UpdateParticipant(p),
   deleteParticipant: (id: number): Promise<void> => G.DeleteParticipant(id),
   deleteAllParticipants: (eventId: number): Promise<void> => G.DeleteAllParticipants(eventId),
   pickExcelFile: (): Promise<string> => G.PickExcelFile(),

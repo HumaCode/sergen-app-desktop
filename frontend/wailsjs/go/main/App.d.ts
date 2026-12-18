@@ -62,7 +62,7 @@ export function SaveEvent(arg1:store.Event):Promise<store.Event>;
 
 export function SaveTemplate(arg1:store.Template):Promise<store.Template>;
 
-export function UpdateParticipant(arg1:store.Participant):Promise<void>;
+export function UpdateParticipant(arg1:store.Participant):Promise<store.Participant>;
 
 export function UploadTemplate(arg1:number,arg2:number):Promise<store.Template>;
 

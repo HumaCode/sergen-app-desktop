@@ -129,9 +129,32 @@ func (a *App) AddParticipant(p store.Participant) error {
 	}
 	return a.db.InsertParticipants([]store.Participant{p})
 }
-func (a *App) UpdateParticipant(p store.Participant) error { return a.db.UpdateParticipant(p) }
-func (a *App) DeleteParticipant(id int64) error            { return a.db.DeleteParticipant(id) }
-func (a *App) DeleteAllParticipants(eventID int64) error   { return a.db.DeleteAllParticipants(eventID) }
+func (a *App) UpdateParticipant(p store.Participant) (store.Participant, error) {
+	p.Name = strings.TrimSpace(p.Name)
+	p.Email = strings.TrimSpace(p.Email)
+	p.Number = strings.TrimSpace(p.Number)
+	if p.Name == "" {
+		return p, fmt.Errorf("nama tidak boleh kosong")
+	}
+	if p.CategoryID == 0 {
+		return p, fmt.Errorf("pilih kategori")
+	}
+	// jaga kolom {{nama}}/{{email}} dari Excel tetap sinkron dengan data utama
+	for _, k := range []string{"nama", "nama_lengkap", "nama_peserta", "name"} {
+		if _, ok := p.Extra[k]; ok {
+			p.Extra[k] = p.Name
+		}
+	}
+	if _, ok := p.Extra["email"]; ok {
+		p.Extra["email"] = p.Email
+	}
+	if err := a.db.UpdateParticipant(p); err != nil {
+		return p, err
+	}
+	return a.db.GetParticipant(p.ID)
+}
+func (a *App) DeleteParticipant(id int64) error          { return a.db.DeleteParticipant(id) }
+func (a *App) DeleteAllParticipants(eventID int64) error { return a.db.DeleteAllParticipants(eventID) }
 
 func (a *App) PickExcelFile() (string, error) {
 	return wr.OpenFileDialog(a.ctx, wr.OpenDialogOptions{

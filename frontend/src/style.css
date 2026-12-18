@@ -434,6 +434,26 @@ th.hl2, td.hl2 { background: #f3f5ff !important; }
 .app-enter { animation: appIn .6s cubic-bezier(.2,.8,.2,1); }
 @keyframes appIn { from { opacity: 0; transform: scale(.98); } }
 
+/* ---------- edit peserta ---------- */
+.table-tools { align-items: center; }
+.table-tip { font-size: 12px; color: var(--soft); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.view-row { cursor: default; }
+.row-actions { display: flex; gap: 2px; justify-content: flex-end; opacity: 0; transition: opacity .15s; }
+tr:hover .row-actions, .row-actions.show { opacity: 1; }
+.row-actions .del:hover:not(:disabled) { color: var(--danger); background: #fff0f0; }
+.row-actions .ok { color: #fff; background: var(--ok); }
+.row-actions .ok:hover:not(:disabled) { color: #fff; background: #189a75; }
+.edit-row td { background: #f5f7ff !important; padding: 6px 6px; vertical-align: top; animation: none; }
+.edit-row td:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-top: 14px; }
+.edit-row input, .edit-row select { padding: 6px 9px; font-size: 13.5px; border-radius: 8px; min-width: 110px; }
+.edit-row td:nth-child(2) input { min-width: 220px; font-weight: 600; }
+.edit-row .row-actions { padding-top: 3px; }
+input.invalid { border-color: var(--danger) !important; box-shadow: 0 0 0 3px rgba(229, 72, 77, .14) !important; }
+.field-warn { display: block; color: var(--danger); font-size: 11px; margin-top: 3px; }
+tr.flash td { animation: flashOk 1.2s ease; }
+@keyframes flashOk { 0%, 40% { background: #dcf7ec; } 100% { background: transparent; } }
+.spinner.dark { border-color: rgba(255,255,255,.4); border-top-color: #fff; width: 14px; height: 14px; }
+
 @media (max-width: 1150px) {
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .gen-layout, .editor { grid-template-columns: 1fr; }
