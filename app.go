@@ -512,30 +512,9 @@ func (a *App) Generate(o GenerateOptions) (GenerateResult, error) {
 		return res, fmt.Errorf("tidak ada peserta pada kategori yang dipilih")
 	}
 
-	// pilih template per kategori (yang spesifik dulu, lalu template umum)
-	tpls, err := a.db.ListTemplates(o.EventID)
+	tplFor, err := a.templatePicker(o.EventID)
 	if err != nil {
 		return res, err
-	}
-	var general *store.Template
-	byCat := map[int64]store.Template{}
-	for i, t := range tpls {
-		if t.CategoryID == 0 {
-			if general == nil {
-				general = &tpls[i]
-			}
-		} else if _, ok := byCat[t.CategoryID]; !ok {
-			byCat[t.CategoryID] = t
-		}
-	}
-	tplFor := func(catID int64) (store.Template, bool) {
-		if t, ok := byCat[catID]; ok {
-			return t, true
-		}
-		if general != nil {
-			return *general, true
-		}
-		return store.Template{}, false
 	}
 	for _, p := range ps {
 		if _, ok := tplFor(p.CategoryID); !ok {
@@ -572,19 +551,16 @@ func (a *App) Generate(o GenerateOptions) (GenerateResult, error) {
 	done := 0
 	var wg sync.WaitGroup
 	usedNames := map[string]int{}
+	bases := map[int64]string{}
 	fileBase := func(p store.Participant) string {
 		mu.Lock()
 		defer mu.Unlock()
-		base := safeName(p.Name)
-		if p.Number != "" {
-			// nama di depan, lalu nomor sertifikat lengkap ("/" menjadi "-")
-			num := strings.Trim(safeName(p.Number), "- ")
-			base = safeName(fmt.Sprintf("%s - %s", p.Name, num))
-		}
+		base := fileBaseFor(p)
 		usedNames[base]++
 		if n := usedNames[base]; n > 1 {
 			base = fmt.Sprintf("%s (%d)", base, n)
 		}
+		bases[p.ID] = base
 		return base
 	}
 
@@ -658,9 +634,198 @@ func (a *App) Generate(o GenerateOptions) (GenerateResult, error) {
 			res.Errors = append(res.Errors, "ZIP: "+err.Error())
 		}
 	}
+	// ingat folder & nama file supaya bisa di-generate ulang per orang
+	a.db.SetFileBases(bases)
+	a.db.SetLastOutput(o.EventID, outDir)
+
 	res.Count = len(ps) - len(res.Errors)
 	res.Seconds = time.Since(start).Seconds()
 	return res, nil
+}
+
+// templatePicker mengembalikan fungsi pemilih template per kategori:
+// template khusus kategori lebih dulu, lalu template "semua kategori".
+func (a *App) templatePicker(eventID int64) (func(catID int64) (store.Template, bool), error) {
+	tpls, err := a.db.ListTemplates(eventID)
+	if err != nil {
+		return nil, err
+	}
+	var general *store.Template
+	byCat := map[int64]store.Template{}
+	for i, t := range tpls {
+		if t.CategoryID == 0 {
+			if general == nil {
+				general = &tpls[i]
+			}
+		} else if _, ok := byCat[t.CategoryID]; !ok {
+			byCat[t.CategoryID] = t
+		}
+	}
+	return func(catID int64) (store.Template, bool) {
+		if t, ok := byCat[catID]; ok {
+			return t, true
+		}
+		if general != nil {
+			return *general, true
+		}
+		return store.Template{}, false
+	}, nil
+}
+
+// fileBaseFor: "Nama - 001-KODE-XII-2026" (tanpa ekstensi).
+func fileBaseFor(p store.Participant) string {
+	if p.Number == "" {
+		return safeName(p.Name)
+	}
+	num := strings.Trim(safeName(p.Number), "- ")
+	return safeName(fmt.Sprintf("%s - %s", p.Name, num))
+}
+
+// ================= Generate per orang =================
+
+// LastOutput: folder generate massal terakhir event ini ("" jika belum ada / sudah dihapus).
+func (a *App) LastOutput(eventID int64) string {
+	d := a.db.LastOutput(eventID)
+	if d == "" {
+		return ""
+	}
+	if st, err := os.Stat(d); err != nil || !st.IsDir() {
+		return ""
+	}
+	return d
+}
+
+// PreviewParticipant merender sertifikat satu peserta dengan template kategorinya.
+func (a *App) PreviewParticipant(participantID int64) (string, error) {
+	p, err := a.db.GetParticipant(participantID)
+	if err != nil {
+		return "", err
+	}
+	tplFor, err := a.templatePicker(p.EventID)
+	if err != nil {
+		return "", err
+	}
+	t, ok := tplFor(p.CategoryID)
+	if !ok {
+		return "", fmt.Errorf("kategori %q belum punya desain", p.CategoryName)
+	}
+	return a.Preview(t, participantID)
+}
+
+type GenerateOneOptions struct {
+	ParticipantID int64  `json:"participantId"`
+	PNG           bool   `json:"png"`
+	PDF           bool   `json:"pdf"`
+	ReplaceLast   bool   `json:"replaceLast"` // timpa file di folder generate terakhir
+	OutputDir     string `json:"outputDir"`   // dipakai jika ReplaceLast = false
+}
+
+type GenerateOneResult struct {
+	Dir     string   `json:"dir"`
+	Files   []string `json:"files"`
+	Removed []string `json:"removed"` // file lama yang diganti
+	Number  string   `json:"number"`
+}
+
+// GenerateOne membuat ulang sertifikat satu peserta, mis. setelah namanya diperbaiki.
+func (a *App) GenerateOne(o GenerateOneOptions) (GenerateOneResult, error) {
+	res := GenerateOneResult{Files: []string{}, Removed: []string{}}
+	if !o.PNG && !o.PDF {
+		return res, fmt.Errorf("pilih format PDF atau PNG")
+	}
+	p, err := a.db.GetParticipant(o.ParticipantID)
+	if err != nil {
+		return res, err
+	}
+	ev, err := a.db.GetEvent(p.EventID)
+	if err != nil {
+		return res, err
+	}
+	tplFor, err := a.templatePicker(p.EventID)
+	if err != nil {
+		return res, err
+	}
+	t, ok := tplFor(p.CategoryID)
+	if !ok {
+		return res, fmt.Errorf("kategori %q belum punya desain", p.CategoryName)
+	}
+
+	var pngDir, pdfDir string
+	if o.ReplaceLast {
+		dir := a.LastOutput(p.EventID)
+		if dir == "" {
+			return res, fmt.Errorf("folder generate terakhir tidak ditemukan, pilih folder lain")
+		}
+		res.Dir = dir
+		pngDir, pdfDir = filepath.Join(dir, "png"), filepath.Join(dir, "pdf")
+	} else {
+		if o.OutputDir == "" {
+			return res, fmt.Errorf("pilih folder tujuan")
+		}
+		res.Dir = o.OutputDir
+		pngDir, pdfDir = o.OutputDir, o.OutputDir
+	}
+
+	// beri nomor jika belum punya (nomor lama dipertahankan)
+	ps := []store.Participant{p}
+	now := time.Now()
+	if err := a.db.AssignNumbers(p.EventID, ps, func(seq int) string {
+		return render.FormatNumber(ev.NumberFormat, ev, seq, now)
+	}); err != nil {
+		return res, err
+	}
+	p = ps[0]
+	res.Number = p.Number
+
+	img, err := render.Render(t, render.Vars(ev, p))
+	if err != nil {
+		return res, err
+	}
+
+	// hapus file lama di folder generate terakhir (namanya bisa berbeda jika nama/nomor diedit)
+	base := fileBaseFor(p)
+	if o.ReplaceLast {
+		if old := a.db.FileBase(p.ID); old != "" && old != base {
+			for _, f := range []string{filepath.Join(pngDir, old+".png"), filepath.Join(pdfDir, old+".pdf")} {
+				if err := os.Remove(f); err == nil {
+					res.Removed = append(res.Removed, filepath.Base(f))
+				}
+			}
+		}
+	}
+
+	if o.PNG {
+		os.MkdirAll(pngDir, 0o755)
+		f := filepath.Join(pngDir, base+".png")
+		if err := render.SavePNG(img, f); err != nil {
+			return res, err
+		}
+		res.Files = append(res.Files, f)
+	}
+	if o.PDF {
+		os.MkdirAll(pdfDir, 0o755)
+		jpg, err := render.EncodeJPEG(img)
+		if err != nil {
+			return res, err
+		}
+		pdf := render.NewPDF()
+		b := img.Bounds()
+		pdf.AddPage(jpg, b.Dx(), b.Dy())
+		f := filepath.Join(pdfDir, base+".pdf")
+		if err := pdf.Save(f); err != nil {
+			return res, err
+		}
+		res.Files = append(res.Files, f)
+	}
+	if o.ReplaceLast {
+		a.db.SetFileBases(map[int64]string{p.ID: base})
+	}
+	return res, nil
+}
+
+// ShowFile membuka Explorer dengan file tersebut terpilih.
+func (a *App) ShowFile(path string) error {
+	return exec.Command("explorer", "/select,", path).Start()
 }
 
 func (a *App) OpenFolder(path string) error {

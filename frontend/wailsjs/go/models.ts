@@ -53,6 +53,44 @@ export namespace main {
 	        this.file = source["file"];
 	    }
 	}
+	export class GenerateOneOptions {
+	    participantId: number;
+	    png: boolean;
+	    pdf: boolean;
+	    replaceLast: boolean;
+	    outputDir: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GenerateOneOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.participantId = source["participantId"];
+	        this.png = source["png"];
+	        this.pdf = source["pdf"];
+	        this.replaceLast = source["replaceLast"];
+	        this.outputDir = source["outputDir"];
+	    }
+	}
+	export class GenerateOneResult {
+	    dir: string;
+	    files: string[];
+	    removed: string[];
+	    number: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GenerateOneResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.files = source["files"];
+	        this.removed = source["removed"];
+	        this.number = source["number"];
+	    }
+	}
 	export class GenerateOptions {
 	    eventId: number;
 	    categoryIds: number[];

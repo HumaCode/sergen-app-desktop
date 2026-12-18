@@ -101,6 +101,11 @@ export const api = {
     mergedPdf: boolean; zip: boolean; outputDir: string;
   }): Promise<GenerateResult> => G.Generate(o),
   openFolder: (p: string): Promise<void> => G.OpenFolder(p),
+  showFile: (p: string): Promise<void> => G.ShowFile(p),
+  lastOutput: (eventId: number): Promise<string> => G.LastOutput(eventId),
+  previewParticipant: (id: number): Promise<string> => G.PreviewParticipant(id),
+  generateOne: (o: { participantId: number; png: boolean; pdf: boolean; replaceLast: boolean; outputDir: string }):
+    Promise<{ dir: string; files: string[]; removed: string[]; number: string }> => G.GenerateOne(o),
   onProgress: (cb: (p: Progress) => void) => EventsOn("generate:progress", cb),
 };
 

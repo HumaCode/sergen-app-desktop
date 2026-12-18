@@ -100,6 +100,31 @@ func TestImportAndGenerate(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(g.OutputDir, "pdf", "Peserta Ke-1 - 001-SEMNAS-XII-2026.pdf")); err != nil {
 		t.Fatalf("format nama file salah: %v (contoh: %s)", err, filepath.Base(pdfs[0]))
 	}
+	// edit nama lalu generate ulang 1 orang di folder generate terakhir
+	if a.LastOutput(ev.ID) != g.OutputDir {
+		t.Fatalf("last output %q", a.LastOutput(ev.ID))
+	}
+	fix := ps[0]
+	fix.Name = "Peserta Pertama Diperbaiki"
+	if _, err := a.UpdateParticipant(fix); err != nil {
+		t.Fatal(err)
+	}
+	one, err := a.GenerateOne(GenerateOneOptions{ParticipantID: fix.ID, PDF: true, PNG: true, ReplaceLast: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(one.Removed) != 2 || len(one.Files) != 2 || one.Number != ps[0].Number {
+		t.Fatalf("generate ulang: %+v", one)
+	}
+	if _, err := os.Stat(filepath.Join(g.OutputDir, "pdf", "Peserta Ke-1 - 001-SEMNAS-XII-2026.pdf")); !os.IsNotExist(err) {
+		t.Fatal("file lama masih ada")
+	}
+	if _, err := os.Stat(filepath.Join(g.OutputDir, "pdf", "Peserta Pertama Diperbaiki - 001-SEMNAS-XII-2026.pdf")); err != nil {
+		t.Fatal(err)
+	}
+	if pdfs, _ = filepath.Glob(filepath.Join(g.OutputDir, "pdf", "*.pdf")); len(pdfs) != 100 {
+		t.Fatalf("jumlah pdf berubah: %d", len(pdfs))
+	}
 	t.Logf("100 sertifikat dalam %.2fs, contoh nomor %s, contoh file %s", g.Seconds, ps[0].Number, filepath.Base(pdfs[0]))
 }
 

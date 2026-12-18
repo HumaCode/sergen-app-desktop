@@ -24,6 +24,8 @@ export function FontDataURL(arg1:string):Promise<string>;
 
 export function Generate(arg1:main.GenerateOptions):Promise<main.GenerateResult>;
 
+export function GenerateOne(arg1:main.GenerateOneOptions):Promise<main.GenerateOneResult>;
+
 export function GetEventStats(arg1:number):Promise<main.EventStats>;
 
 export function GetTemplate(arg1:number):Promise<store.Template>;
@@ -31,6 +33,8 @@ export function GetTemplate(arg1:number):Promise<store.Template>;
 export function ImageDataURL(arg1:string):Promise<string>;
 
 export function ImportExcel(arg1:main.ImportMapping):Promise<main.ImportResult>;
+
+export function LastOutput(arg1:number):Promise<string>;
 
 export function ListCategories(arg1:number):Promise<Array<store.Category>>;
 
@@ -52,6 +56,8 @@ export function Preview(arg1:store.Template,arg2:number):Promise<string>;
 
 export function PreviewNumber(arg1:store.Event):Promise<string>;
 
+export function PreviewParticipant(arg1:number):Promise<string>;
+
 export function ReadExcel(arg1:string):Promise<importer.Sheet>;
 
 export function RenameCategory(arg1:number,arg2:string):Promise<void>;
@@ -61,6 +67,8 @@ export function ResetNumbers(arg1:number):Promise<void>;
 export function SaveEvent(arg1:store.Event):Promise<store.Event>;
 
 export function SaveTemplate(arg1:store.Template):Promise<store.Template>;
+
+export function ShowFile(arg1:string):Promise<void>;
 
 export function UpdateParticipant(arg1:store.Participant):Promise<store.Participant>;
 

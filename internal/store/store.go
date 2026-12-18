@@ -101,7 +101,52 @@ CREATE TABLE IF NOT EXISTS templates(
   name TEXT NOT NULL DEFAULT '', image_path TEXT NOT NULL,
   width INTEGER NOT NULL, height INTEGER NOT NULL, fields TEXT NOT NULL DEFAULT '[]');
 `)
+	if err != nil {
+		return err
+	}
+	// kolom tambahan (versi berikutnya); error "duplicate column" diabaikan
+	for _, q := range []string{
+		`ALTER TABLE events ADD COLUMN last_output TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE participants ADD COLUMN file_base TEXT NOT NULL DEFAULT ''`,
+	} {
+		if _, err := s.db.Exec(q); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return err
+		}
+	}
+	return nil
+}
+
+// LastOutput: folder hasil generate massal terakhir untuk event.
+func (s *Store) LastOutput(eventID int64) string {
+	var d string
+	s.db.QueryRow(`SELECT last_output FROM events WHERE id=?`, eventID).Scan(&d)
+	return d
+}
+
+func (s *Store) SetLastOutput(eventID int64, dir string) error {
+	_, err := s.db.Exec(`UPDATE events SET last_output=? WHERE id=?`, dir, eventID)
 	return err
+}
+
+// FileBase: nama file (tanpa ekstensi) sertifikat peserta pada generate terakhir.
+func (s *Store) FileBase(id int64) string {
+	var b string
+	s.db.QueryRow(`SELECT file_base FROM participants WHERE id=?`, id).Scan(&b)
+	return b
+}
+
+func (s *Store) SetFileBases(m map[int64]string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	for id, b := range m {
+		if _, err := tx.Exec(`UPDATE participants SET file_base=? WHERE id=?`, b, id); err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // ---------- Event ----------

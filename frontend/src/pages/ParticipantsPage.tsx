@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload, UserPlus, Users, X } from "lucide-react";
+import { ArrowRight, Check, FileSpreadsheet, Pencil, Plus, RefreshCw, Search, Trash2, Upload, UserPlus, Users, X } from "lucide-react";
 import { api, Category, Event, Participant, Sheet, useFileDrop } from "../api";
 import type { Ctx } from "../App";
+import RegenModal from "../components/RegenModal";
 
 type Props = Ctx & { event: Event };
 
@@ -32,6 +33,9 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
   const [editing, setEditing] = useState<Participant | null>(null);
   const [saving, setSaving] = useState(false);
   const [flash, setFlash] = useState(0);
+  const [regen, setRegen] = useState<Participant | null>(null);
+  // peserta yang diedit setelah sertifikatnya pernah dibuat
+  const [stale, setStale] = useState<Set<number>>(new Set());
 
   const startEdit = (p: Participant) => {
     if (editing && editing.id !== p.id && !confirm("Batalkan perubahan pada baris yang sedang diedit?")) return;
@@ -51,7 +55,12 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
       setTimeout(() => setFlash(0), 1200);
       api.listCategories(event.id).then(setCats);
       changed();
-      notify(movedOut ? `${saved.name} dipindah ke ${saved.categoryName}` : "Perubahan disimpan");
+      if (saved.number) {
+        setStale((s) => new Set(s).add(saved.id));
+        notify("Disimpan. Klik ⟳ di baris itu untuk generate ulang sertifikatnya.");
+      } else {
+        notify(movedOut ? `${saved.name} dipindah ke ${saved.categoryName}` : "Perubahan disimpan");
+      }
     } catch (e) { fail(e); }
     setSaving(false);
   };
@@ -221,7 +230,7 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
                   <tr>
                     <th style={{ width: 44 }}>#</th><th>Nama</th><th>Kategori</th><th>Email</th>
                     {extraCols.map((k) => <th key={k}>{k.replace(/_/g, " ")}</th>)}
-                    <th>No. Sertifikat</th><th style={{ width: 80 }} />
+                    <th>No. Sertifikat</th><th style={{ width: 104 }} />
                   </tr>
                 </thead>
                 <tbody>
@@ -238,6 +247,7 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
                         <div className="person">
                           <span className="avatar sm" style={{ background: catColor(p.categoryId) }}>{initials(p.name)}</span>
                           <b>{p.name}</b>
+                          {stale.has(p.id) && <button className="stale-tag" onClick={() => setRegen(p)} title="Data berubah setelah sertifikat dibuat">perlu generate ulang</button>}
                         </div>
                       </td>
                       <td><span className="pill" style={{ ["--c" as any]: catColor(p.categoryId) }}>{p.categoryName}</span></td>
@@ -247,6 +257,7 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
                       <td>
                         <div className="row-actions">
                           <button className="icon" onClick={() => startEdit(p)} title="Edit"><Pencil size={14} /></button>
+                          <button className="icon regen-btn" onClick={() => setRegen(p)} title="Generate ulang sertifikat orang ini"><RefreshCw size={14} /></button>
                           <button className="icon del" onClick={() => del(p)} title="Hapus"><Trash2 size={14} /></button>
                         </div>
                       </td>
@@ -259,6 +270,15 @@ export default function ParticipantsPage({ event, notify, fail, changed, go }: P
           )}
         </div>
       </div>
+
+      {regen && (
+        <RegenModal participant={regen} notify={notify} onClose={() => setRegen(null)}
+          onDone={(done, number) => {
+            setList((l) => l.map((x) => (x.id === done.id ? { ...x, number } : x)));
+            setStale((s) => { const n = new Set(s); n.delete(done.id); return n; });
+            changed();
+          }} />
+      )}
 
       {dragging && (
         <div className="drop-overlay">

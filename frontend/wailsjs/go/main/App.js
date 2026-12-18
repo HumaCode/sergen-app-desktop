@@ -42,6 +42,10 @@ export function Generate(arg1) {
   return window['go']['main']['App']['Generate'](arg1);
 }
 
+export function GenerateOne(arg1) {
+  return window['go']['main']['App']['GenerateOne'](arg1);
+}
+
 export function GetEventStats(arg1) {
   return window['go']['main']['App']['GetEventStats'](arg1);
 }
@@ -56,6 +60,10 @@ export function ImageDataURL(arg1) {
 
 export function ImportExcel(arg1) {
   return window['go']['main']['App']['ImportExcel'](arg1);
+}
+
+export function LastOutput(arg1) {
+  return window['go']['main']['App']['LastOutput'](arg1);
 }
 
 export function ListCategories(arg1) {
@@ -98,6 +106,10 @@ export function PreviewNumber(arg1) {
   return window['go']['main']['App']['PreviewNumber'](arg1);
 }
 
+export function PreviewParticipant(arg1) {
+  return window['go']['main']['App']['PreviewParticipant'](arg1);
+}
+
 export function ReadExcel(arg1) {
   return window['go']['main']['App']['ReadExcel'](arg1);
 }
@@ -116,6 +128,10 @@ export function SaveEvent(arg1) {
 
 export function SaveTemplate(arg1) {
   return window['go']['main']['App']['SaveTemplate'](arg1);
+}
+
+export function ShowFile(arg1) {
+  return window['go']['main']['App']['ShowFile'](arg1);
 }
 
 export function UpdateParticipant(arg1) {
